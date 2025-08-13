@@ -1,0 +1,863 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  View,
+  StyleSheet,
+  Alert,
+  Platform,
+  ScrollView,
+  Animated,
+  Dimensions,
+} from 'react-native';
+import { Card, Title, Paragraph, TextInput, Button, useTheme, Banner, Chip } from 'react-native-paper';
+import { useFocusEffect } from '@react-navigation/native';
+import { APP_CONFIG } from '../constants';
+import NFCService, { NFCCardData } from '../services/nfc/NFCService';
+
+const { width: screenWidth } = Dimensions.get('window');
+
+interface SearchResult {
+  id: string;
+  groupName: string;
+  memberCount: number;
+  status: 'waiting' | 'playing' | 'completed' | 'cancelled';
+  currentGame?: string;
+  waitTime?: number;
+  lastActivity: string;
+}
+
+export const SearchScreen: React.FC = () => {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isNFCReading, setIsNFCReading] = useState(false);
+  const [nfcSupported, setNfcSupported] = useState(false);
+  const [platformInfo, setPlatformInfo] = useState<{ platform: string; nfcSupported: boolean; version: string } | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [currentSearchType, setCurrentSearchType] = useState<'name' | 'nfc'>('name');
+  const [currentSearchQuery, setCurrentSearchQuery] = useState('');
+  
+  // アニメーション用の値
+  const slideAnim = useRef(new Animated.Value(0)).current;
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  
+  const theme = useTheme();
+
+  const nfcService = NFCService.getInstance();
+
+  useEffect(() => {
+    // NFCサポート状況を確認
+    checkNFCSupport();
+  }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      // アニメーション値をリセット
+      fadeAnim.setValue(0);
+      slideAnim.setValue(50);
+      scaleAnim.setValue(0.9);
+      
+      // 毎回画面フォーカス時のアニメーション
+      Animated.parallel([
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 600,
+          useNativeDriver: true,
+        }),
+        Animated.timing(slideAnim, {
+          toValue: 0,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }, [])
+  );
+
+  const checkNFCSupport = async () => {
+    const supported = nfcService.isNFCSupported();
+    const info = nfcService.getPlatformInfo();
+    
+    setNfcSupported(supported);
+    setPlatformInfo(info);
+    
+    if (!supported) {
+      console.log('NFC is not supported on this device');
+    }
+  };
+
+  const animateToResults = () => {
+    // フェードアウト → スライド → フェードイン
+    Animated.sequence([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: -screenWidth,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const animateToSearch = () => {
+    // フェードアウト → スライド戻し → フェードイン
+    Animated.sequence([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
+
+  const handleNFCCardRead = async () => {
+    if (!nfcSupported) {
+      Alert.alert('エラー', 'このデバイスではNFCがサポートされていません');
+      return;
+    }
+
+    setIsNFCReading(true);
+    
+    try {
+      const cardData = await nfcService.readNFCCard();
+      
+      if (cardData) {
+        const formattedId = nfcService.formatCardId(cardData.id);
+        // NFCカード読み取り後、検索を実行
+        await performSearch(formattedId, 'nfc');
+      } else {
+        Alert.alert('エラー', 'NFCカードの読み取りに失敗しました');
+      }
+    } catch (error) {
+      console.error('NFC read error:', error);
+      Alert.alert('エラー', 'NFCカードの読み取り中にエラーが発生しました');
+    } finally {
+      setIsNFCReading(false);
+    }
+  };
+
+  const handleSearch = () => {
+    if (!searchQuery.trim()) {
+      Alert.alert('エラー', 'グループ名を入力してください');
+      return;
+    }
+
+    // グループ名での検索を実行
+    performSearch(searchQuery.trim(), 'name');
+  };
+
+  const performSearch = async (query: string, type: 'name' | 'nfc') => {
+    setIsLoading(true);
+    setCurrentSearchQuery(query);
+    setCurrentSearchType(type);
+    
+    try {
+      // TODO: 実際のAPI検索処理の実装
+      // const results = await searchGroups(query, type);
+      
+      // 仮データ（後でAPIから取得）
+      await new Promise(resolve => setTimeout(resolve, 1000)); // 1秒の遅延
+      
+      const mockResults: SearchResult[] = [
+        {
+          id: '1',
+          groupName: 'サンプルグループA',
+          memberCount: 4,
+          status: 'waiting',
+          waitTime: 15,
+          lastActivity: '10分前',
+        },
+        {
+          id: '2',
+          groupName: 'サンプルグループB',
+          memberCount: 3,
+          status: 'playing',
+          currentGame: 'ゲーム1',
+          lastActivity: '5分前',
+        },
+        {
+          id: '3',
+          groupName: 'サンプルグループC',
+          memberCount: 5,
+          status: 'completed',
+          lastActivity: '30分前',
+        },
+      ];
+      
+      setSearchResults(mockResults);
+      setIsSearching(true);
+      animateToResults();
+    } catch (error) {
+      console.error('Search error:', error);
+      Alert.alert('エラー', '検索中にエラーが発生しました');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleBackToSearch = () => {
+    animateToSearch();
+    // アニメーション完了後に状態を変更
+    setTimeout(() => {
+      setIsSearching(false);
+      setSearchResults([]);
+      setSearchQuery('');
+      setCurrentSearchQuery('');
+      setCurrentSearchType('name');
+    }, 500);
+  };
+
+  const handleNewSearch = () => {
+    handleBackToSearch();
+  };
+
+  const handleRefresh = () => {
+    if (currentSearchQuery && currentSearchType) {
+      // 更新中のアニメーション
+      Animated.sequence([
+        Animated.timing(scaleAnim, {
+          toValue: 0.95,
+          duration: 150,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 1,
+          duration: 150,
+          useNativeDriver: true,
+        }),
+      ]).start();
+      
+      performSearch(currentSearchQuery, currentSearchType);
+    }
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'waiting':
+        return '#ff9800';
+      case 'playing':
+        return '#4caf50';
+      case 'completed':
+        return '#2196f3';
+      case 'cancelled':
+        return '#f44336';
+      default:
+        return '#999';
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case 'waiting':
+        return '待機中';
+      case 'playing':
+        return 'プレイ中';
+      case 'completed':
+        return '完了';
+      case 'cancelled':
+        return 'キャンセル';
+      default:
+        return '不明';
+    }
+  };
+
+  const handleGroupDetail = (groupId: string) => {
+    // タップ時のアニメーション
+    Animated.sequence([
+      Animated.timing(scaleAnim, {
+        toValue: 0.95,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 1,
+        duration: 100,
+        useNativeDriver: true,
+      }),
+    ]).start();
+    
+    // TODO: グループ詳細画面への遷移
+    Alert.alert('詳細表示', `グループID: ${groupId} の詳細を表示します`);
+  };
+
+  // 検索結果表示モード
+  if (isSearching) {
+    return (
+      <View style={styles.container}>
+        {/* ヘッダー */}
+        <View style={styles.header}>
+          <View style={styles.headerContent}>
+            <Title style={styles.headerTitle}>グループ検索</Title>
+            <Paragraph style={styles.headerSubtitle}>
+              グループ名またはNFCカードで検索
+            </Paragraph>
+          </View>
+          <View style={styles.headerDecoration} />
+        </View>
+
+        {/* スクロール可能なコンテンツ */}
+        <ScrollView 
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          bounces={true}
+        >
+          {/* 検索条件表示 */}
+          <View style={styles.section}>
+            <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+              <Card style={styles.searchInfoCard}>
+                <Card.Content style={styles.searchInfoContent}>
+                  <View style={styles.searchInfoRow}>
+                    <Title style={styles.searchInfoTitle}>検索条件</Title>
+                  </View>
+                  <Paragraph style={styles.searchQueryText}>
+                    {currentSearchType === 'nfc' ? 'NFCカードID' : 'グループ名'}: {currentSearchQuery}
+                  </Paragraph>
+                  <View style={styles.searchActions}>
+                    <Button 
+                      mode="outlined" 
+                      onPress={handleNewSearch}
+                      style={styles.actionButton}
+                      icon="arrow-left"
+                    >
+                      新しい検索
+                    </Button>
+                    <Button 
+                      mode="outlined" 
+                      onPress={handleRefresh}
+                      style={styles.actionButton}
+                      icon="refresh"
+                      loading={isLoading}
+                    >
+                      更新
+                    </Button>
+                  </View>
+                </Card.Content>
+              </Card>
+            </Animated.View>
+          </View>
+
+          {/* 検索結果 */}
+          <View style={styles.section}>
+            <Title style={styles.sectionTitle}>
+              検索結果 ({searchResults.length}件)
+            </Title>
+            
+            {isLoading ? (
+              <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+                <Card style={styles.loadingCard}>
+                  <Card.Content style={styles.loadingContent}>
+                    <Paragraph style={styles.loadingText}>検索中...</Paragraph>
+                  </Card.Content>
+                </Card>
+              </Animated.View>
+            ) : searchResults.length === 0 ? (
+              <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
+                <Card style={styles.noResultCard}>
+                  <Card.Content style={styles.noResultContent}>
+                    <Paragraph style={styles.noResultText}>
+                      検索条件に一致するグループが見つかりませんでした
+                    </Paragraph>
+                    <Paragraph style={styles.noResultSubtext}>
+                      検索条件を変更して再度お試しください
+                    </Paragraph>
+                  </Card.Content>
+                </Card>
+              </Animated.View>
+            ) : (
+              searchResults.map((result, index) => (
+                <Animated.View
+                  key={result.id}
+                  style={{
+                    transform: [{ scale: scaleAnim }],
+                    opacity: fadeAnim,
+                  }}
+                >
+                  <Card 
+                    style={styles.resultCard}
+                    onPress={() => handleGroupDetail(result.id)}
+                  >
+                    <Card.Content style={styles.resultContent}>
+                      <View style={styles.resultHeader}>
+                        <Title style={styles.groupName}>{result.groupName}</Title>
+                        <Chip 
+                          style={[
+                            styles.statusChip,
+                            { backgroundColor: getStatusColor(result.status) }
+                          ]}
+                          textStyle={styles.statusText}
+                        >
+                          {getStatusLabel(result.status)}
+                        </Chip>
+                      </View>
+                      
+                      <View style={styles.resultDetails}>
+                        <View style={styles.detailRow}>
+                          <Paragraph style={styles.detailLabel}>メンバー数:</Paragraph>
+                          <Paragraph style={styles.detailValue}>{result.memberCount}人</Paragraph>
+                        </View>
+                        
+                        {result.status === 'waiting' && result.waitTime && (
+                          <View style={styles.detailRow}>
+                            <Paragraph style={styles.detailLabel}>待機時間:</Paragraph>
+                            <Paragraph style={styles.detailValue}>約{result.waitTime}分</Paragraph>
+                          </View>
+                        )}
+                        
+                        {result.status === 'playing' && result.currentGame && (
+                          <View style={styles.detailRow}>
+                            <Paragraph style={styles.detailLabel}>現在のゲーム:</Paragraph>
+                            <Paragraph style={styles.detailValue}>{result.currentGame}</Paragraph>
+                          </View>
+                        )}
+                        
+                        <View style={styles.detailRow}>
+                          <Paragraph style={styles.detailLabel}>最終活動:</Paragraph>
+                          <Paragraph style={styles.detailValue}>{result.lastActivity}</Paragraph>
+                        </View>
+                      </View>
+                    </Card.Content>
+                  </Card>
+                </Animated.View>
+              ))
+            )}
+          </View>
+
+          {/* 下部の余白 */}
+          <View style={styles.bottomSpacing} />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // 検索フォーム表示モード
+  return (
+    <View style={styles.container}>
+      {/* ヘッダー */}
+      <View style={styles.header}>
+        <View style={styles.headerContent}>
+          <Animated.View style={{ 
+            opacity: fadeAnim,
+            transform: [{ translateX: slideAnim }]
+          }}>
+          <Title style={styles.headerTitle}>グループ検索</Title>
+          <Paragraph style={styles.headerSubtitle}>
+            グループ名またはNFCカードで検索
+          </Paragraph>
+          </Animated.View>
+        </View>
+        <View style={styles.headerDecoration} />
+      </View>
+
+      {/* スクロール可能なコンテンツ */}
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces={true}
+      >
+        {/* iOS開発ビルドの説明 */}
+        {Platform.OS === 'ios' && (
+          <Animated.View style={{ 
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }]
+          }}>
+            <Banner
+              visible={true}
+              actions={[]}
+              style={styles.iosBanner}
+            >
+              📱 iOSでは開発ビルドが必要です。NFC機能を使用するには、Xcodeでビルドしてください。
+            </Banner>
+          </Animated.View>
+        )}
+
+        {/* 検索フォーム */}
+        <View style={styles.section}>
+          <Animated.View style={{ 
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }]
+          }}>
+            <Title style={styles.sectionTitle}>検索条件</Title>
+          </Animated.View>
+          <Animated.View style={{ 
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }]
+          }}>
+            <Card style={styles.searchCard}>
+              <Card.Content style={styles.searchCardContent}>
+                {/* グループ名入力ボックス */}
+                <TextInput
+                  label="グループ名"
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  mode="outlined"
+                  style={styles.searchInput}
+                  left={<TextInput.Icon icon="account-group" />}
+                  placeholder="グループ名を入力してください"
+                  returnKeyType="search"
+                  onSubmitEditing={handleSearch}
+                />
+                
+                {/* 検索ボタン（グループ名検索用） */}
+                <Button
+                  mode="contained"
+                  onPress={handleSearch}
+                  disabled={!searchQuery.trim() || isNFCReading}
+                  style={styles.searchButton}
+                  buttonColor="#000"
+                  textColor="#fff"
+                >
+                  グループ名で検索
+                </Button>
+                
+                {/* NFC読み取りボタン（読み取り後直接検索） */}
+                <Button
+                  mode="outlined"
+                  onPress={handleNFCCardRead}
+                  loading={isNFCReading}
+                  disabled={isNFCReading || !nfcSupported}
+                  style={styles.nfcButton}
+                  icon="nfc"
+                >
+                  {isNFCReading ? '読み取り中...' : 'NFCカードで検索'}
+                </Button>
+
+                {/* NFCサポート状況の表示 */}
+                <View style={styles.nfcStatus}>
+                  <Paragraph style={[
+                    styles.nfcStatusText,
+                    { color: nfcSupported ? '#4caf50' : '#f44336' }
+                  ]}>
+                    {nfcSupported ? '✅ NFC対応済み' : '❌ NFC非対応'}
+                  </Paragraph>
+                  {platformInfo && (
+                    <Paragraph style={styles.platformInfo}>
+                      プラットフォーム: {platformInfo.platform} {platformInfo.version}
+                    </Paragraph>
+                  )}
+                  {!nfcSupported && Platform.OS === 'ios' && (
+                    <Paragraph style={styles.nfcStatusSubtext}>
+                      iOS 13以上が必要です。開発ビルドでNFC機能を使用できます。
+                    </Paragraph>
+                  )}
+                  {!nfcSupported && Platform.OS === 'android' && (
+                    <Paragraph style={styles.nfcStatusSubtext}>
+                      このデバイスではNFCが使用できません
+                    </Paragraph>
+                  )}
+                </View>
+              </Card.Content>
+            </Card>
+          </Animated.View>
+        </View>
+
+        {/* 検索の使い方説明 */}
+        <View style={styles.section}>
+          <Animated.View style={{ 
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }]
+          }}>
+            <Title style={styles.sectionTitle}>検索の使い方</Title>
+          </Animated.View>
+          <Animated.View style={{ 
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }]
+          }}>
+            <Card style={styles.helpCard}>
+              <Card.Content style={styles.helpCardContent}>
+                <Paragraph style={styles.helpText}>
+                  1. グループ名を入力して「グループ名で検索」ボタンを押す
+                </Paragraph>
+                <Paragraph style={styles.helpText}>
+                  2. または「NFCカードで検索」ボタンを押してNFCカードを読み取る
+                </Paragraph>
+                <Paragraph style={styles.helpText}>
+                  3. 検索結果が同じ画面内で表示されます
+                </Paragraph>
+              </Card.Content>
+            </Card>
+          </Animated.View>
+        </View>
+
+        {/* 下部の余白 */}
+        <View style={styles.bottomSpacing} />
+      </ScrollView>
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  header: {
+    backgroundColor: '#000',
+    paddingTop: 50,
+    paddingBottom: 40,
+    position: 'relative',
+  },
+  headerContent: {
+    paddingHorizontal: 20,
+    zIndex: 2,
+  },
+  headerDecoration: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 20,
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+  },
+  headerTitle: {
+    fontSize: 35,
+    fontWeight: '700',
+    paddingTop: 5,
+    color: '#fff',
+    textAlignVertical: 'center',
+    lineHeight: 45,
+  },
+  headerSubtitle: {
+    fontSize: 15,
+    color: '#ccc',
+    fontWeight: '400',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 20,
+  },
+  iosBanner: {
+    margin: 20,
+    backgroundColor: '#fff3cd',
+    borderColor: '#ffeaa7',
+    borderWidth: 1,
+  },
+  section: {
+    padding: 20,
+  },
+  sectionTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    marginBottom: 20,
+    color: '#000',
+  },
+  searchCard: {
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+    borderRadius: 16,
+    backgroundColor: '#fafafa',
+  },
+  searchCardContent: {
+    padding: 20,
+  },
+  searchInput: {
+    marginBottom: 16,
+    backgroundColor: '#fff',
+    borderRadius: 8,
+  },
+  searchButton: {
+    marginBottom: 16,
+    borderRadius: 8,
+    elevation: 0,
+  },
+  nfcButton: {
+    marginBottom: 16,
+    borderColor: '#000',
+    borderWidth: 2,
+  },
+  nfcStatus: {
+    marginTop: 16,
+    padding: 12,
+    backgroundColor: '#f8f8f8',
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  nfcStatusText: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  platformInfo: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 8,
+  },
+  nfcStatusSubtext: {
+    fontSize: 12,
+    color: '#666',
+    textAlign: 'center',
+  },
+  helpCard: {
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+    borderRadius: 16,
+    backgroundColor: '#fafafa',
+  },
+  helpCardContent: {
+    padding: 20,
+  },
+  helpText: {
+    fontSize: 16,
+    color: '#333',
+    marginBottom: 10,
+    lineHeight: 24,
+  },
+  bottomSpacing: {
+    height: 20,
+  },
+  searchInfoCard: {
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+    borderRadius: 16,
+    backgroundColor: '#fafafa',
+  },
+  searchInfoContent: {
+    padding: 20,
+  },
+  searchInfoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  searchInfoTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#000',
+  },
+  searchTypeChip: {
+    backgroundColor: '#000',
+  },
+  searchQueryText: {
+    fontSize: 16,
+    color: '#666',
+    marginBottom: 16,
+  },
+  searchActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  actionButton: {
+    flex: 1,
+    marginHorizontal: 4,
+    borderColor: '#000',
+    borderWidth: 2,
+  },
+  loadingCard: {
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+    borderRadius: 16,
+    backgroundColor: '#fafafa',
+  },
+  loadingContent: {
+    padding: 40,
+    alignItems: 'center',
+  },
+  loadingText: {
+    fontSize: 16,
+    color: '#999',
+  },
+  noResultCard: {
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+    borderRadius: 16,
+    backgroundColor: '#fafafa',
+  },
+  noResultContent: {
+    padding: 40,
+    alignItems: 'center',
+  },
+  noResultText: {
+    fontSize: 16,
+    color: '#999',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  noResultSubtext: {
+    fontSize: 14,
+    color: '#ccc',
+    textAlign: 'center',
+  },
+  resultCard: {
+    marginBottom: 16,
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: '#f0f0f0',
+    borderRadius: 16,
+    backgroundColor: '#fafafa',
+  },
+  resultContent: {
+    padding: 20,
+  },
+  resultHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  groupName: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#000',
+    flex: 1,
+    marginRight: 12,
+  },
+  statusChip: {
+    borderRadius: 20,
+  },
+  statusText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  resultDetails: {
+    gap: 8,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  detailLabel: {
+    fontSize: 14,
+    color: '#666',
+    fontWeight: '500',
+  },
+  detailValue: {
+    fontSize: 14,
+    color: '#000',
+    fontWeight: '600',
+  },
+}); 
