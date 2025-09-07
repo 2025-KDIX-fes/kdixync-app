@@ -1,5 +1,6 @@
 // APIレスポンスの基本型
 export interface ApiResponse<T = any> {
+  success: boolean;
   data?: T;
   error?: {
     code: string;
@@ -29,6 +30,48 @@ export interface GroupSearchRequest {
   status?: string;
   limit?: number;
   offset?: number;
+}
+
+// ウェイチング・キュー関連のAPI型
+export interface QueueStatus {
+  current_calling_number: number;
+  daily_prefix: number;
+  updated_at: string;
+}
+
+export interface WaitInfo {
+  your_number: number;
+  current_calling: number;
+  queue_position: number;
+  estimated_wait_minutes: number;
+  group_qr_code: string | null;
+}
+
+export interface VisitorGroup {
+  group_id: string;
+  nfc_card_idm: string | null;
+  group_name: string;
+  member_count: number;
+  queue_number: number;
+  status: 'registered' | 'waiting' | 'called' | 'entered' | 'completed';
+  registered_at: string;
+  updated_at: string;
+}
+
+export interface GroupsListResponse {
+  data: VisitorGroup[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface WaitingStats {
+  totalGroups: number;
+  totalPeople: number;
+  currentWaitTime: string;
 }
 
 // ゲームスコア関連のAPI型
