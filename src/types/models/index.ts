@@ -31,7 +31,7 @@ export interface GroupAction {
 
 // スタッフプロファイルの型定義
 export interface StaffProfile {
-  id: string;
+  user_id: string;  // id → user_id に変更
   staff_id: string;
   display_name: string;
   role: 'staff' | 'manager' | 'admin';
@@ -39,6 +39,7 @@ export interface StaffProfile {
   permissions: Record<string, any>;
   active: boolean;
   created_at: string;
+  updated_at: string;
 }
 
 // ウェイティングシステムの型定義
