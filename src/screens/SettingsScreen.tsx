@@ -5,10 +5,12 @@ import {
   ScrollView,
   Animated,
 } from 'react-native';
-import { Card, Title, Paragraph, List, Switch, Divider, Button, useTheme } from 'react-native-paper';
+import { Card, Title, Paragraph, List, Switch, Divider, Button, useTheme, ActivityIndicator } from 'react-native-paper';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
 import { APP_CONFIG } from '../constants';
+import { ApiClient } from '../services/api/ApiClient';
+import { getConfigFromEnv } from '../constants/config';
 
 export const SettingsScreen: React.FC = () => {
   const { user, logout } = useAuthStore();
@@ -23,6 +25,32 @@ export const SettingsScreen: React.FC = () => {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [darkModeEnabled, setDarkModeEnabled] = useState(false);
   const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
+  
+  // API接続状況
+  const [apiStatus, setApiStatus] = useState<'unknown' | 'healthy' | 'unhealthy' | 'checking'>('unknown');
+  const [apiResponseTime, setApiResponseTime] = useState<number | null>(null);
+
+  // API接続テスト
+  const testApiConnection = async () => {
+    setApiStatus('checking');
+    const startTime = Date.now();
+    
+    try {
+      const response = await ApiClient.healthCheck();
+      const responseTime = Date.now() - startTime;
+      
+      if (response.success) {
+        setApiStatus('healthy');
+        setApiResponseTime(responseTime);
+      } else {
+        setApiStatus('unhealthy');
+        setApiResponseTime(null);
+      }
+    } catch (error) {
+      setApiStatus('unhealthy');
+      setApiResponseTime(null);
+    }
+  };
 
   useFocusEffect(
     React.useCallback(() => {
@@ -67,7 +95,11 @@ export const SettingsScreen: React.FC = () => {
       }),
     ]).start(() => {
       // アニメーション完了後にログアウト処理
-      logout();
+      // ログアウト処理は非同期で実行されるため、
+      // ユーザーエクスペリエンスを向上させる
+      logout().catch(error => {
+        console.error('ログアウト処理エラー:', error);
+      });
     });
   };
 
@@ -149,7 +181,7 @@ export const SettingsScreen: React.FC = () => {
                 <Divider />
                 <List.Item
                   title="ダークモード"
-                  description="ダークテーマを使用する"
+                  description="アプリの外観をダークテーマに変更"
                   left={(props) => <List.Icon {...props} icon="theme-light-dark" />}
                   right={() => (
                     <Switch
@@ -162,7 +194,7 @@ export const SettingsScreen: React.FC = () => {
                 <Divider />
                 <List.Item
                   title="自動更新"
-                  description="データを自動的に更新する"
+                  description="データを定期的に自動更新"
                   left={(props) => <List.Icon {...props} icon="refresh" />}
                   right={() => (
                     <Switch
@@ -170,6 +202,75 @@ export const SettingsScreen: React.FC = () => {
                       onValueChange={setAutoRefreshEnabled}
                       color="#000"
                     />
+                  )}
+                />
+              </Card.Content>
+            </Card>
+          </Animated.View>
+        </View>
+
+        {/* API接続状況 */}
+        <View style={styles.section}>
+          <Animated.View style={{ 
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }]
+          }}>
+            <Title style={styles.sectionTitle}>API接続状況</Title>
+          </Animated.View>
+          <Animated.View style={{ 
+            opacity: fadeAnim,
+            transform: [{ translateY: slideAnim }]
+          }}>
+            <Card style={styles.settingsCard}>
+              <Card.Content style={styles.settingsContent}>
+                <List.Item
+                  title="API接続状況"
+                  description={`サーバー: ${getConfigFromEnv().API_BASE_URL}`}
+                  left={(props) => <List.Icon {...props} icon="api" />}
+                  right={() => (
+                    <View style={styles.apiStatusContainer}>
+                      <View style={[styles.apiStatusDot, {
+                        backgroundColor: 
+                          apiStatus === 'healthy' ? '#4CAF50' :
+                          apiStatus === 'unhealthy' ? '#F44336' :
+                          apiStatus === 'checking' ? '#FFC107' : '#999'
+                      }]} />
+                      <Paragraph style={styles.apiStatusLabel}>
+                        {apiStatus === 'healthy' ? '接続中' :
+                         apiStatus === 'unhealthy' ? '切断' :
+                         apiStatus === 'checking' ? '確認中' : '未確認'}
+                      </Paragraph>
+                    </View>
+                  )}
+                />
+                {apiResponseTime && (
+                  <>
+                    <Divider />
+                    <List.Item
+                      title="レスポンス時間"
+                      description={`${apiResponseTime}ms`}
+                      left={(props) => <List.Icon {...props} icon="speedometer" />}
+                    />
+                  </>
+                )}
+                <Divider />
+                <List.Item
+                  title="接続テスト"
+                  description="APIサーバーとの接続を確認"
+                  left={(props) => <List.Icon {...props} icon="connection" />}
+                  right={() => (
+                    apiStatus === 'checking' ? (
+                      <ActivityIndicator size="small" color={theme.colors.primary} />
+                    ) : (
+                      <Button 
+                        mode="outlined" 
+                        compact 
+                        onPress={testApiConnection}
+                        style={styles.testButton}
+                      >
+                        テスト
+                      </Button>
+                    )
                   )}
                 />
               </Card.Content>
@@ -226,7 +327,7 @@ export const SettingsScreen: React.FC = () => {
                   description="アカウントからログアウトする"
                   left={(props) => <List.Icon {...props} icon="logout" color="#f44336" />}
                   onPress={handleLogout}
-                  titleStyle={styles.logoutTitle}
+                  titleStyle={{ color: '#f44336' }}
                 />
               </Card.Content>
             </Card>
@@ -310,15 +411,15 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     color: '#000',
-    marginBottom: 8,
+    marginBottom: 4,
   },
   accountRole: {
     fontSize: 16,
     color: '#666',
-    marginBottom: 4,
+    marginBottom: 8,
   },
   accountId: {
-    fontSize: 14,
+    fontSize: 12,
     color: '#999',
   },
   settingsCard: {
@@ -341,18 +442,38 @@ const styles = StyleSheet.create({
   infoContent: {
     padding: 0,
   },
+  apiStatusContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  apiStatusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  apiStatusLabel: {
+    fontSize: 12,
+    color: '#666',
+  },
+  testButton: {
+    borderColor: '#ddd',
+  },
   logoutCard: {
     elevation: 0,
     borderWidth: 1,
-    borderColor: '#f44336',
+    borderColor: '#ffebee',
     borderRadius: 16,
-    backgroundColor: '#fff',
+    backgroundColor: '#ffebee',
   },
   logoutContent: {
-    padding: 0,
+    padding: 24,
+    alignItems: 'center',
   },
-  logoutTitle: {
-    color: '#f44336',
+  logoutButton: {
+    backgroundColor: '#f44336',
+    borderRadius: 8,
+    paddingVertical: 4,
   },
   bottomSpacing: {
     height: 20,

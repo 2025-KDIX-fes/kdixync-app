@@ -5,19 +5,73 @@ import {
   ScrollView,
   Animated,
 } from 'react-native';
-import { Card, Title, Paragraph, useTheme, ProgressBar } from 'react-native-paper';
+import { Card, Title, Paragraph, useTheme, ProgressBar, ActivityIndicator, Snackbar, Button } from 'react-native-paper';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
 import { APP_CONFIG } from '../constants';
+import { ApiClient } from '../services/api/ApiClient';
 
 export const HomeScreen: React.FC = () => {
   const { user } = useAuthStore();
   const theme = useTheme();
   
+  // ステート管理
+  const [waitingInfo, setWaitingInfo] = useState({
+    totalGroups: 0,
+    totalPeople: 0,
+    currentWaitTime: '取得中...',
+  });
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showErrorSnackbar, setShowErrorSnackbar] = useState(false);
+  const [apiStatus, setApiStatus] = useState<'unknown' | 'healthy' | 'unhealthy'>('unknown');
+  
   // アニメーション用の値
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(50)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
+
+  // APIヘルスチェック
+  const checkApiHealth = async () => {
+    try {
+      const response = await ApiClient.healthCheck();
+      if (response.success) {
+        setApiStatus('healthy');
+      } else {
+        setApiStatus('unhealthy');
+      }
+    } catch (error) {
+      setApiStatus('unhealthy');
+    }
+  };
+
+  // ウェイチング情報を取得する関数
+  const fetchWaitingInfo = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      
+      // まずAPIの健康状態をチェック
+      await checkApiHealth();
+      
+      const response = await ApiClient.getWaitingStats();
+      
+      if (response.success && response.data) {
+        setWaitingInfo(response.data);
+      } else {
+        const errorMessage = response.error?.message || 'ウェイチング情報の取得に失敗しました';
+        setError(errorMessage);
+        setShowErrorSnackbar(true);
+      }
+    } catch (err) {
+      const errorMessage = 'ネットワークエラーが発生しました';
+      setError(errorMessage);
+      setShowErrorSnackbar(true);
+      setApiStatus('unhealthy');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useFocusEffect(
     React.useCallback(() => {
@@ -44,21 +98,26 @@ export const HomeScreen: React.FC = () => {
           useNativeDriver: true,
         }),
       ]).start();
+      
+      // ウェイチング情報を取得
+      fetchWaitingInfo();
     }, [])
   );
+
+  // 定期的にデータを更新
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchWaitingInfo();
+    }, 30000); // 30秒ごとに更新
+
+    return () => clearInterval(interval);
+  }, []);
 
   // 会場の容量と現在の状況
   const venueCapacity = {
     total: 48,
     current: 24,
     percentage: 50,
-  };
-
-  // ウェイティング情報
-  const waitingInfo = {
-    totalGroups: 15,
-    totalPeople: 92,
-    currentWaitTime: '約18分',
   };
 
   return (
@@ -132,7 +191,18 @@ export const HomeScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Title style={styles.sectionTitle}>ウェイティング情報</Title>
+            <View style={styles.sectionHeader}>
+              <Title style={styles.sectionTitle}>ウェイティング情報</Title>
+              <View style={[styles.apiStatusIndicator, {
+                backgroundColor: apiStatus === 'healthy' ? '#4CAF50' : 
+                                apiStatus === 'unhealthy' ? '#F44336' : '#FFC107'
+              }]}>
+                <Paragraph style={styles.apiStatusText}>
+                  {apiStatus === 'healthy' ? 'API接続中' : 
+                   apiStatus === 'unhealthy' ? 'API切断' : 'API確認中'}
+                </Paragraph>
+              </View>
+            </View>
           </Animated.View>
           <Animated.View style={{ 
             opacity: fadeAnim,
@@ -140,20 +210,39 @@ export const HomeScreen: React.FC = () => {
           }}>
             <Card style={styles.waitingCard}>
               <Card.Content style={styles.waitingContent}>
-                <View style={styles.waitingHeader}>
-                  <View style={styles.waitingInfo}>
-                    <Title style={styles.waitingNumber}>{waitingInfo.totalGroups}</Title>
-                    <Paragraph style={styles.waitingLabel}>待機グループ数</Paragraph>
+                {isLoading ? (
+                  <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color={theme.colors.primary} />
+                    <Paragraph style={styles.loadingText}>ウェイチング情報を取得中...</Paragraph>
                   </View>
-                  <View style={styles.waitingInfo}>
-                    <Title style={styles.waitingNumber}>{waitingInfo.totalPeople}</Title>
-                    <Paragraph style={styles.waitingLabel}>待機人数</Paragraph>
+                ) : error ? (
+                  <View style={styles.errorContainer}>
+                    <Paragraph style={styles.errorText}>データを取得できませんでした</Paragraph>
+                    <Paragraph style={styles.errorSubText}>{error}</Paragraph>
+                    <Button 
+                      mode="outlined" 
+                      onPress={fetchWaitingInfo}
+                      style={styles.retryButton}
+                    >
+                      再試行
+                    </Button>
                   </View>
-                  <View style={styles.waitingInfo}>
-                    <Title style={styles.waitingTime}>{waitingInfo.currentWaitTime}</Title>
-                    <Paragraph style={styles.waitingLabel}>現在の待ち時間</Paragraph>
+                ) : (
+                  <View style={styles.waitingHeader}>
+                    <View style={styles.waitingInfo}>
+                      <Title style={styles.waitingNumber}>{waitingInfo.totalGroups}</Title>
+                      <Paragraph style={styles.waitingLabel}>待機グループ数</Paragraph>
+                    </View>
+                    <View style={styles.waitingInfo}>
+                      <Title style={styles.waitingNumber}>{waitingInfo.totalPeople}</Title>
+                      <Paragraph style={styles.waitingLabel}>待機人数</Paragraph>
+                    </View>
+                    <View style={styles.waitingInfo}>
+                      <Title style={styles.waitingTime}>{waitingInfo.currentWaitTime}</Title>
+                      <Paragraph style={styles.waitingLabel}>現在の待ち時間</Paragraph>
+                    </View>
                   </View>
-                </View>
+                )}
               </Card.Content>
             </Card>
           </Animated.View>
@@ -162,6 +251,19 @@ export const HomeScreen: React.FC = () => {
         {/* 下部の余白 */}
         <View style={styles.bottomSpacing} />
       </ScrollView>
+      
+      {/* エラー表示用Snackbar */}
+      <Snackbar
+        visible={showErrorSnackbar}
+        onDismiss={() => setShowErrorSnackbar(false)}
+        duration={4000}
+        action={{
+          label: '再試行',
+          onPress: fetchWaitingInfo,
+        }}
+      >
+        {error}
+      </Snackbar>
     </View>
   );
 };
@@ -218,6 +320,22 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: 20,
     color: '#000',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  apiStatusIndicator: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  apiStatusText: {
+    color: '#fff',
+    fontSize: 11,
+    fontWeight: '600',
   },
   capacityCard: {
     elevation: 0,
@@ -288,12 +406,42 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   waitingTime: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#000',
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#007AFF',
     marginBottom: 4,
+  },
+  loadingContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+  },
+  loadingText: {
+    marginTop: 10,
+    color: '#666',
+  },
+  errorContainer: {
+    alignItems: 'center',
+    paddingVertical: 20,
+  },
+  errorText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#F44336',
+    marginBottom: 5,
+  },
+  errorSubText: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 15,
+  },
+  retryButton: {
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#F44336',
   },
   bottomSpacing: {
     height: 20,
   },
-}); 
+});
