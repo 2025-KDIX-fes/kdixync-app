@@ -15,7 +15,7 @@ import { APP_CONFIG } from '../../constants';
 const { width } = Dimensions.get('window');
 
 export const LoginScreen: React.FC = () => {
-  const [staffId, setStaffId] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   
@@ -23,8 +23,8 @@ export const LoginScreen: React.FC = () => {
   const theme = useTheme();
 
   const handleLogin = async () => {
-    if (!staffId || !password) {
-      Alert.alert('エラー', 'スタッフIDとパスワードを入力してください');
+    if (!email || !password) {
+      Alert.alert('エラー', 'メールアドレスとパスワードを入力してください');
       return;
     }
 
@@ -32,23 +32,12 @@ export const LoginScreen: React.FC = () => {
     setLoading(true);
 
     try {
-      // TODO: Supabase認証の実装
-      // 仮のログイン処理（後で実装）
-      const mockUser = {
-        id: '1',
-        staff_id: staffId,
-        display_name: 'スタッフ',
-        role: 'staff' as const,
-        department: '受付',
-        permissions: {},
-        active: true,
-        created_at: new Date().toISOString(),
-      };
-
-      const mockAccessToken = 'mock_access_token';
-      const mockRefreshToken = 'mock_refresh_token';
-
-      login(mockUser, mockAccessToken, mockRefreshToken);
+      const result = await login({ email, password });
+      
+      if (!result.success) {
+        Alert.alert('ログインエラー', result.error || 'ログインに失敗しました');
+      }
+      // 成功時は認証ストアで自動的に状態が更新される
       
     } catch (error) {
       Alert.alert('エラー', 'ログインに失敗しました');
@@ -80,14 +69,15 @@ export const LoginScreen: React.FC = () => {
             <Text style={styles.subtitle}>イベント管理システムにアクセス</Text>
             
             <TextInput
-              label="スタッフID"
-              value={staffId}
-              onChangeText={setStaffId}
+              label="メールアドレス"
+              value={email}
+              onChangeText={setEmail}
               mode="outlined"
               style={styles.input}
               autoCapitalize="none"
-              autoComplete="off"
-              left={<TextInput.Icon icon="account" />}
+              autoComplete="email"
+              keyboardType="email-address"
+              left={<TextInput.Icon icon="email" />}
               outlineColor="#e0e0e0"
               activeOutlineColor="#000"
             />
@@ -120,7 +110,7 @@ export const LoginScreen: React.FC = () => {
             </Button>
 
             <Text style={styles.helpText}>
-              スタッフIDとパスワードをお持ちのスタッフにお問い合わせください
+              メールアドレスとパスワードをスタッフにお問い合わせください
             </Text>
           </Card.Content>
         </Card>
