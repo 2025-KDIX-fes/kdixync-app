@@ -163,6 +163,20 @@ export const useAuthStore = create<AuthState>()(
       // スタッフプロファイルを取得（プライベートメソッド）
       getStaffProfile: async (userId: string) => {
         try {
+          // 現在のセッション状態を確認
+          const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+          
+          if (sessionError) {
+            console.error('セッション確認エラー:', sessionError);
+            return null;
+          }
+
+          if (!session || !session.access_token) {
+            console.error('有効なセッションが見つかりません');
+            return null;
+          }
+
+          // Supabaseクエリ（自動的に現在のセッションのJWTトークンを使用）
           const { data, error } = await supabase
             .from('staff_profiles')
             .select('*')
@@ -172,6 +186,10 @@ export const useAuthStore = create<AuthState>()(
 
           if (error) {
             console.error('プロファイル取得エラー:', error);
+            // RLSエラーの場合は認証問題として扱う
+            if (error.code === 'PGRST116' || error.message.includes('RLS')) {
+              console.error('RLS権限エラー: トークンが無効または権限不足');
+            }
             return null;
           }
 

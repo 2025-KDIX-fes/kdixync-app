@@ -79,3 +79,4 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key-here
 1. 環境変数が反映されない場合は、アプリを完全に再起動してください
 2. `EXPO_PUBLIC_` 接頭辞が正しく付いているか確認してください
 3. `.env` ファイルがプロジェクトルートに配置されているか確認してください
+

@@ -58,7 +58,7 @@ export class ApiClient {
 
     try {
       // 認証トークンを取得
-      const { accessToken, isAuthenticated } = useAuthStore.getState();
+      const { accessToken, isAuthenticated, refreshAuthToken } = useAuthStore.getState();
       
       // リクエストヘッダーを設定
       const requestHeaders: Record<string, string> = {
@@ -68,11 +68,41 @@ export class ApiClient {
 
       // スタッフアプリはJWT認証のみを使用
       if (accessToken && isAuthenticated) {
-        requestHeaders['Authorization'] = `Bearer ${accessToken}`;
-        this.log('Using JWT authentication', { 
-          tokenLength: accessToken.length,
-          isAuthenticated 
-        });
+        // トークンの有効期限チェック（JWTデコードで確認）
+        try {
+          const tokenPayload = JSON.parse(atob(accessToken.split('.')[1]));
+          const currentTime = Math.floor(Date.now() / 1000);
+          
+          // トークンが5分以内に期限切れの場合は事前更新
+          if (tokenPayload.exp && (tokenPayload.exp - currentTime) < 300) {
+            this.log('Token expiring soon, attempting refresh');
+            const refreshSuccess = await refreshAuthToken();
+            if (refreshSuccess) {
+              const { accessToken: newToken } = useAuthStore.getState();
+              if (newToken) {
+                requestHeaders['Authorization'] = `Bearer ${newToken}`;
+                this.log('Using refreshed JWT authentication', { 
+                  tokenLength: newToken.length,
+                  isAuthenticated 
+                });
+              }
+            } else {
+              this.log('Token refresh failed, using existing token');
+              requestHeaders['Authorization'] = `Bearer ${accessToken}`;
+            }
+          } else {
+            requestHeaders['Authorization'] = `Bearer ${accessToken}`;
+            this.log('Using JWT authentication', { 
+              tokenLength: accessToken.length,
+              isAuthenticated,
+              expiresIn: tokenPayload.exp ? (tokenPayload.exp - currentTime) : 'unknown'
+            });
+          }
+        } catch (tokenParseError) {
+          // トークンのパースに失敗した場合はそのまま使用
+          this.logError('Failed to parse JWT token', tokenParseError);
+          requestHeaders['Authorization'] = `Bearer ${accessToken}`;
+        }
       } else {
         this.log('No authentication - accessing public endpoints', {
           hasToken: !!accessToken,
