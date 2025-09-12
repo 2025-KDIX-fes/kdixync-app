@@ -1,12 +1,12 @@
-# 🚀 KDIX fes API クイックリファレンス
+# 🚀 KDIXync API クイックリファレンス
 
 ## 📋 概要
 
-KDIX fes APIの開発者向けクイックリファレンスです。実際の実装に基づいた正確なエンドポイント情報を提供します。
+KDIXync APIの開発者向けクイックリファレンスです。実際の実装に基づいた正確なエンドポイント情報を提供します。
 
 ## 🔗 基本情報
 
-- **Base URL**: `https://api.kdixfes.com/api/v1`
+- **Base URL**: `https://kdixync-prod.workers.dev/api/v1`
 - **認証**: JWT Bearer Token または APIキー
 - **Content-Type**: `application/json`
 - **レスポンス形式**: 統一されたJSON形式

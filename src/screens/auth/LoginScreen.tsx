@@ -117,7 +117,7 @@ export const LoginScreen: React.FC = () => {
 
         {/* フッター */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>© 2024 KDIXfes</Text>
+          <Text style={styles.footerText}>© 2024 KDIXync</Text>
         </View>
       </View>
     </KeyboardAvoidingView>

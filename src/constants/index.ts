@@ -1,6 +1,6 @@
 // アプリ全体の定数
 export const APP_CONFIG = {
-  APP_NAME: 'KDIXfesスタッフアプリ',
+  APP_NAME: 'KDIXync app',
   VERSION: '1.0.0',
   BUILD_NUMBER: '1',
 } as const;

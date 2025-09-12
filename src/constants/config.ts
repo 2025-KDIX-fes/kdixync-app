@@ -55,7 +55,7 @@ export const logEnvironmentVariables = () => {
   const config = getConfigFromEnv();
   
   console.log('='.repeat(60));
-  console.log('🔧 KDIX fes Mobile App - 環境変数');
+  console.log('🔧 KDIXync app - 環境変数');
   console.log('='.repeat(60));
   console.log(`📍 現在の環境: ${currentEnv}`);
   console.log('');

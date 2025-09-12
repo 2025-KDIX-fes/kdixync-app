@@ -74,6 +74,26 @@ export interface WaitingStats {
   currentWaitTime: string;
 }
 
+// 会場管理関連のAPI型
+export interface OccupancyStatus {
+  max_capacity: number;
+  current_occupancy: number;
+  occupancy_percentage: number;
+  updated_at: string;
+}
+
+export interface ControlStatus {
+  auto_call_enabled: boolean;
+  manual_override: boolean;
+  emergency_stop: boolean;
+  updated_at: string;
+}
+
+export interface VenueInfo {
+  occupancy: OccupancyStatus;
+  control: ControlStatus;
+}
+
 // ゲームスコア関連のAPI型
 export interface CreateScoreRequest {
   group_id: string;

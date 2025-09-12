@@ -1,7 +1,7 @@
 # 環境変数設定ガイド
 
 ## 概要
-KDIX fes Mobile Appでは、環境に応じた設定を管理するために環境変数を使用できます。
+KDIXync appでは、環境に応じた設定を管理するために環境変数を使用できます。
 
 ## 設定方法
 
@@ -27,7 +27,7 @@ EXPO_PUBLIC_ENABLE_DEBUG_MODE=true
 # APIのベースURL
 EXPO_PUBLIC_API_BASE_URL=http://localhost:8787/api/v1
 
-# API Key (現在はJWT認証を使用しているため、スタッフアプリでは不要)
+# API Key (現在はJWT認証を使用しているため、KDIXync appでは不要)
 # EXPO_PUBLIC_API_KEY=your-api-key-here
 
 # APIタイムアウト（ミリ秒）
@@ -70,7 +70,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key-here
 ### セキュリティについて
 - モバイルアプリでは環境変数がクライアントサイドで見えるため、機密情報の取り扱いには注意が必要です
 - API Keyなどの機密情報は適切に管理してください
-- 現在のスタッフアプリではJWT認証を使用しており、API Keyは不要です
+- 現在のKDIXync appではJWT認証を使用しており、API Keyは不要です
 
 ## 環境変数の確認
 アプリ起動時にコンソールで現在の環境変数設定を確認できます。`src/constants/config.ts` の `logEnvironmentVariables()` 関数が自動的に実行されます。

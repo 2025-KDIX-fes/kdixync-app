@@ -18,7 +18,7 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
         {/* ロゴ部分 */}
         <View style={styles.logoContainer}>
           <Text style={styles.logoText}>KDIX</Text>
-          <Text style={styles.logoSubtext}>fes</Text>
+          <Text style={styles.logoSubtext}>ync</Text>
         </View>
         
         <Text style={styles.appName}>{APP_CONFIG.APP_NAME}</Text>

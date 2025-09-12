@@ -306,7 +306,7 @@ export const SettingsScreen: React.FC = () => {
                 <Divider />
                 <List.Item
                   title="開発者"
-                  description="KDIXfes開発チーム"
+                  description="KDIXync開発チーム"
                   left={(props) => <List.Icon {...props} icon="account-group" />}
                 />
               </Card.Content>

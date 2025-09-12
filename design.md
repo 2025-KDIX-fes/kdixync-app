@@ -577,7 +577,7 @@ SENTRY_DSN = "your-sentry-dsn"
    - ゲーム実行・スコア記録
 
 3. **管理時**:
-   - スタッフアプリでNFCカード読み取り
+   - KDIXync appでNFCカード読み取り
    - グループ進捗・情報確認
 
 ### NFCカード仕様

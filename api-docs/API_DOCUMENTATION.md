@@ -1,13 +1,13 @@
-# Event Game Management API Documentation
+# KDIXync API Documentation
 
 ## 概要
 
-KDIXfes APIは、イベント会場での来場者グループ管理、ゲームスコア記録、待ち行列管理、会場入退場管理、リアルタイム分析機能を提供するRESTful APIです。
+KDIXyncは、イベント会場での来場者グループ管理、ゲームスコア記録、待ち行列管理、会場入退場管理、リアルタイム分析機能を提供するRESTful APIです。
 
 ## 基本情報
 
 - **API Version**: 1.0.0
-- **Base URL**: `https://api.kdixfes.com/api/v1`
+- **Base URL**: `https://kdixync-prod.workers.dev/api/v1`
 - **Protocol**: HTTPS
 - **Data Format**: JSON
 - **Authentication**: API Key (Header: `X-API-Key`)
@@ -358,7 +358,7 @@ async function recordScore(gameType, groupId, score) {
 npm test
 
 # APIベースURL
-https://dev-api.kdixfes.com/api/v1
+https://kdixync-dev.workers.dev/api/v1
 ```
 
 ## 変更履歴

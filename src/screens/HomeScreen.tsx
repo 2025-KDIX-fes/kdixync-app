@@ -10,6 +10,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
 import { APP_CONFIG } from '../constants';
 import { ApiClient } from '../services/api/ApiClient';
+import { VenueService } from '../services/venue';
+import { VenueInfo } from '../types/api';
 
 export const HomeScreen: React.FC = () => {
   const { user } = useAuthStore();
@@ -21,8 +23,11 @@ export const HomeScreen: React.FC = () => {
     totalPeople: 0,
     currentWaitTime: '取得中...',
   });
+  const [venueInfo, setVenueInfo] = useState<VenueInfo | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isVenueLoading, setIsVenueLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [venueError, setVenueError] = useState<string | null>(null);
   const [showErrorSnackbar, setShowErrorSnackbar] = useState(false);
   const [apiStatus, setApiStatus] = useState<'unknown' | 'healthy' | 'unhealthy'>('unknown');
   
@@ -73,6 +78,38 @@ export const HomeScreen: React.FC = () => {
     }
   };
 
+  // 会場情報を取得する関数
+  const fetchVenueInfo = async () => {
+    try {
+      setIsVenueLoading(true);
+      setVenueError(null);
+      
+      const response = await VenueService.getVenueInfo();
+      
+      if (response.success && response.data) {
+        setVenueInfo(response.data);
+      } else {
+        const errorMessage = response.error?.message || '会場情報の取得に失敗しました';
+        setVenueError(errorMessage);
+        // 会場情報エラーは個別に表示（スナックバーには出さない）
+      }
+    } catch (err) {
+      const errorMessage = '会場情報の取得でネットワークエラーが発生しました';
+      setVenueError(errorMessage);
+    } finally {
+      setIsVenueLoading(false);
+    }
+  };
+
+  // 全データを取得する関数
+  const fetchAllData = async () => {
+    // 並行してデータを取得
+    await Promise.all([
+      fetchWaitingInfo(),
+      fetchVenueInfo(),
+    ]);
+  };
+
   useFocusEffect(
     React.useCallback(() => {
       // アニメーション値をリセット
@@ -99,26 +136,56 @@ export const HomeScreen: React.FC = () => {
         }),
       ]).start();
       
-      // ウェイチング情報を取得
-      fetchWaitingInfo();
+      // 全データを取得
+      fetchAllData();
     }, [])
   );
 
   // 定期的にデータを更新
   useEffect(() => {
     const interval = setInterval(() => {
-      fetchWaitingInfo();
+      fetchAllData();
     }, 30000); // 30秒ごとに更新
 
     return () => clearInterval(interval);
   }, []);
 
-  // 会場の容量と現在の状況
-  const venueCapacity = {
-    total: 48,
-    current: 24,
-    percentage: 50,
+  // 会場の容量と現在の状況（実際のAPIデータから取得）
+  const getVenueCapacityData = () => {
+    if (!venueInfo) {
+      return {
+        total: 0,
+        current: 0,
+        percentage: 0,
+        statusText: '取得中...',
+        occupancyLevel: 'low' as const,
+        occupancyColor: '#757575',
+      };
+    }
+
+    const { occupancy } = venueInfo;
+    const percentage = VenueService.calculateOccupancyPercentage(
+      occupancy.current_occupancy,
+      occupancy.max_capacity
+    );
+    const occupancyLevel = VenueService.getOccupancyLevel(
+      occupancy.current_occupancy,
+      occupancy.max_capacity
+    );
+    const occupancyColor = VenueService.getOccupancyColor(occupancyLevel);
+    const statusText = VenueService.generateVenueStatusText(venueInfo);
+
+    return {
+      total: occupancy.max_capacity,
+      current: occupancy.current_occupancy,
+      percentage,
+      statusText,
+      occupancyLevel,
+      occupancyColor,
+    };
   };
+
+  const venueCapacity = getVenueCapacityData();
 
   return (
     <View style={styles.container}>
@@ -161,25 +228,53 @@ export const HomeScreen: React.FC = () => {
           }}>
             <Card style={styles.capacityCard}>
               <Card.Content style={styles.capacityContent}>
-                <View style={styles.capacityHeader}>
-                  <View style={styles.capacityInfo}>
-                    <Title style={styles.capacityNumber}>{venueCapacity.current}</Title>
-                    <Paragraph style={styles.capacityLabel}>現在の来場者数</Paragraph>
+                {isVenueLoading ? (
+                  <View style={styles.loadingContainer}>
+                    <ActivityIndicator size="large" color={theme.colors.primary} />
+                    <Paragraph style={styles.loadingText}>会場情報を取得中...</Paragraph>
                   </View>
-                  <View style={styles.capacityInfo}>
-                    <Title style={styles.capacityNumber}>{venueCapacity.total}</Title>
-                    <Paragraph style={styles.capacityLabel}>最大収容人数</Paragraph>
+                ) : venueError ? (
+                  <View style={styles.errorContainer}>
+                    <Paragraph style={styles.errorText}>会場データを取得できませんでした</Paragraph>
+                    <Paragraph style={styles.errorSubText}>{venueError}</Paragraph>
+                    <Button 
+                      mode="outlined" 
+                      onPress={fetchVenueInfo}
+                      style={styles.retryButton}
+                    >
+                      再試行
+                    </Button>
                   </View>
-                  <View style={styles.capacityInfo}>
-                    <Title style={styles.capacityPercentage}>{venueCapacity.percentage}%</Title>
-                    <Paragraph style={styles.capacityLabel}>利用率</Paragraph>
-                  </View>
-                </View>
-                <ProgressBar
-                  progress={venueCapacity.percentage / 100}
-                  color="#000"
-                  style={styles.capacityProgress}
-                />
+                ) : (
+                  <>
+                    <View style={styles.capacityHeader}>
+                      <View style={styles.capacityInfo}>
+                        <Title style={[styles.capacityNumber, { color: venueCapacity.occupancyColor }]}>
+                          {venueCapacity.current}
+                        </Title>
+                        <Paragraph style={styles.capacityLabel}>現在の来場者数</Paragraph>
+                      </View>
+                      <View style={styles.capacityInfo}>
+                        <Title style={styles.capacityNumber}>{venueCapacity.total}</Title>
+                        <Paragraph style={styles.capacityLabel}>最大収容人数</Paragraph>
+                      </View>
+                      <View style={styles.capacityInfo}>
+                        <Title style={[styles.capacityPercentage, { color: venueCapacity.occupancyColor }]}>
+                          {venueCapacity.percentage}%
+                        </Title>
+                        <Paragraph style={styles.capacityLabel}>利用率</Paragraph>
+                      </View>
+                    </View>
+                    <ProgressBar
+                      progress={venueCapacity.percentage / 100}
+                      color={venueCapacity.occupancyColor}
+                      style={styles.capacityProgress}
+                    />
+                    <Paragraph style={styles.venueStatusText}>
+                      {venueCapacity.statusText}
+                    </Paragraph>
+                  </>
+                )}
               </Card.Content>
             </Card>
           </Animated.View>
@@ -259,7 +354,7 @@ export const HomeScreen: React.FC = () => {
         duration={4000}
         action={{
           label: '再試行',
-          onPress: fetchWaitingInfo,
+          onPress: fetchAllData,
         }}
       >
         {error}
@@ -375,6 +470,13 @@ const styles = StyleSheet.create({
   capacityProgress: {
     height: 10,
     borderRadius: 5,
+  },
+  venueStatusText: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    marginTop: 12,
+    fontWeight: '500',
   },
   waitingCard: {
     elevation: 0,

@@ -18,8 +18,8 @@
 2. プロジェクト選択 (xhbqfhpxtsrpcikukkyd)
 3. Authentication > Settings
 4. 以下を設定:
-   - Site URL: com.kdixfes.staffapp://
-   - Redirect URLs: com.kdixfes.staffapp://auth/callback
+   - Site URL: com.kdixync.staffapp://
+   - Redirect URLs: com.kdixync.staffapp://auth/callback
    - Email Auth: 有効
    - Email confirmations: 有効（推奨）
    - Secure email change: 有効
@@ -30,7 +30,7 @@
 # React Native / Expo用
 SUPABASE_URL=https://xhbqfhpxtsrpcikukkyd.supabase.co
 SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
-API_BASE_URL=https://api.kdixfes.com/api/v1
+API_BASE_URL=https://kdixync-prod.kdix.com/api/v1
 ```
 
 ### 2. データベーススキーマ

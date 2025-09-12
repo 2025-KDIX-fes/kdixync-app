@@ -1,10 +1,10 @@
 openapi: 3.0.3
 info:
-  title: Event Game Management API
+  title: KDIXync API
   description: |
-    イベントゲーム管理システムのAPI仕様書
+    KDIXync - イベント管理システムのAPI仕様書
     
-    このAPIは、イベント会場での来場者グループ管理、ゲームスコア記録、
+    KDIXyncは、イベント会場での来場者グループ管理、ゲームスコア記録、
     待ち行列管理、会場入退場管理、リアルタイム分析機能を提供します。
     
     ## 認証
@@ -42,10 +42,10 @@ info:
   version: 1.0.0
 
 servers:
-  - url: https://api.kdixfes.com/api/v1
+  - url: https://kdixync-prod.workers.dev/api/v1
     description: Production server
-  - url: https://dev-api.example.com/api/v1
-    description: development server
+  - url: https://kdixync-dev.workers.dev/api/v1
+    description: Development server
 
 security:
   - ApiKeyAuth: []
@@ -74,7 +74,7 @@ paths:
                         properties:
                           name:
                             type: string
-                            example: "Event Game Management API"
+                            example: "KDIXync"
                           version:
                             type: string
                             example: "1.0.0"
@@ -147,9 +147,9 @@ paths:
               schema:
                 type: string
                 example: |
-                  # HELP event_api_info Information about the Event Game Management API
-                  # TYPE event_api_info gauge
-                  event_api_info{version="1.0.0",environment="production"} 1
+                  # HELP kdixync_api_info Information about the KDIXync API
+                  # TYPE kdixync_api_info gauge
+                  kdixync_api_info{version="1.0.0",environment="production"} 1
 
   # グループ管理エンドポイント
   /groups:

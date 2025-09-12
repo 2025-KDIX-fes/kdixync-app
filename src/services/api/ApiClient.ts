@@ -6,7 +6,10 @@ import {
   WaitInfo, 
   VisitorGroup, 
   GroupsListResponse,
-  WaitingStats
+  WaitingStats,
+  OccupancyStatus,
+  ControlStatus,
+  VenueInfo
 } from '../../types/api';
 
 export interface ApiRequestOptions {
@@ -463,6 +466,114 @@ export class ApiClient {
         error: {
           code: 'CALCULATION_ERROR',
           message: '待機統計の計算に失敗しました',
+          timestamp: new Date().toISOString(),
+          requestId: '',
+        },
+      };
+    }
+  }
+
+  // === 会場管理関連 API ===
+
+  /**
+   * 現在の会場人数状況を取得
+   */
+  static async getVenueOccupancy(): Promise<ApiResponse<OccupancyStatus>> {
+    try {
+      this.log('Fetching venue occupancy status');
+      return this.get<OccupancyStatus>('/venue/occupancy');
+    } catch (error) {
+      this.logError('Error fetching venue occupancy', error);
+      return {
+        success: false,
+        error: {
+          code: 'VENUE_OCCUPANCY_ERROR',
+          message: '会場人数状況の取得に失敗しました',
+          timestamp: new Date().toISOString(),
+          requestId: '',
+        },
+      };
+    }
+  }
+
+  /**
+   * 会場制御状態を取得
+   */
+  static async getVenueControlStatus(): Promise<ApiResponse<ControlStatus>> {
+    try {
+      this.log('Fetching venue control status');
+      return this.get<ControlStatus>('/venue/control-status');
+    } catch (error) {
+      this.logError('Error fetching venue control status', error);
+      return {
+        success: false,
+        error: {
+          code: 'VENUE_CONTROL_ERROR',
+          message: '会場制御状態の取得に失敗しました',
+          timestamp: new Date().toISOString(),
+          requestId: '',
+        },
+      };
+    }
+  }
+
+  /**
+   * 会場情報（人数状況と制御状態）を統合取得
+   */
+  static async getVenueInfo(): Promise<ApiResponse<VenueInfo>> {
+    try {
+      this.log('Fetching comprehensive venue information');
+      
+      // 並行して両方のAPIを呼び出し
+      const [occupancyResponse, controlResponse] = await Promise.all([
+        this.getVenueOccupancy(),
+        this.getVenueControlStatus(),
+      ]);
+
+      this.log('Venue API responses received', {
+        occupancySuccess: occupancyResponse.success,
+        controlSuccess: controlResponse.success,
+      });
+
+      // 両方成功した場合
+      if (occupancyResponse.success && controlResponse.success && 
+          occupancyResponse.data && controlResponse.data) {
+        
+        const venueInfo: VenueInfo = {
+          occupancy: occupancyResponse.data,
+          control: controlResponse.data,
+        };
+
+        this.log('Venue information compiled successfully', venueInfo);
+        
+        return {
+          success: true,
+          data: venueInfo,
+        };
+      }
+
+      // 片方でも失敗した場合
+      const failedService = !occupancyResponse.success ? 'occupancy' : 'control';
+      const error = !occupancyResponse.success ? occupancyResponse.error : controlResponse.error;
+      
+      this.logError(`Failed to fetch venue ${failedService}`, error);
+      
+      return {
+        success: false,
+        error: error || {
+          code: 'VENUE_INFO_ERROR',
+          message: '会場情報の取得に失敗しました',
+          timestamp: new Date().toISOString(),
+          requestId: '',
+        },
+      };
+    } catch (error) {
+      this.logError('Error fetching venue information', error);
+      return {
+        success: false,
+        error: {
+          code: 'VENUE_INFO_ERROR',
+          message: '会場情報の取得に失敗しました',
           timestamp: new Date().toISOString(),
           requestId: '',
         },

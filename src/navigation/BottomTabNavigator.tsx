@@ -67,12 +67,12 @@ const TabIcon: React.FC<{ name: string; focused: boolean }> = ({ name, focused }
         color={focused ? '#000' : '#999'}
         style={{
           marginTop: 5,
-          marginBottom: 5,
+          marginBottom: 1,
           opacity: focused ? 1 : 0.7
         }}
       />
       <Text style={{
-        fontSize: 12,
+        fontSize: 10,
         color: focused ? '#000' : '#999',
         fontWeight: focused ? '600' : '400',
         opacity: focused ? 1 : 0.7

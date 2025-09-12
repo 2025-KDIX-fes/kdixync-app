@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "staff-mobile-app",
-    "slug": "staff-mobile-app",
+    "name": "KDIXync app",
+    "slug": "kdixync-app",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -13,7 +13,7 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "bundleIdentifier": "com.kdixfes.staffmobile.app",
+      "bundleIdentifier": "com.kdixfes.kdixync-app",
       "supportsTablet": true,
       "infoPlist": {
         "NFCReaderUsageDescription": "NFCカードを読み取ってグループ情報を取得します"
