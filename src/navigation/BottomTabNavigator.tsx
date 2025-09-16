@@ -106,6 +106,10 @@ export const BottomTabNavigator: React.FC = () => {
         tabBarInactiveTintColor: '#999',
         tabBarShowLabel: false,
         headerShown: false,
+        // タブ切り替え時のアニメーション最適化
+        animationEnabled: true,
+        lazy: true, // タブの遅延読み込みを有効化
+        unmountOnBlur: false, // タブが非アクティブ時もコンポーネントを保持
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} />

@@ -4,11 +4,16 @@ import {
   StyleSheet,
   ScrollView,
   Animated,
-  Text, // Added Text import
+  Text,
+  RefreshControl,
+  Alert,
 } from 'react-native';
-import { Card, Title, Paragraph, useTheme } from 'react-native-paper';
+import { Card, Title, Paragraph, useTheme, ActivityIndicator } from 'react-native-paper';
 import { useFocusEffect } from '@react-navigation/native';
 import { APP_CONFIG } from '../constants';
+import { ApiClient } from '../services/api/ApiClient';
+import { RealtimeAnalytics, GameSystemsHealth, OccupancyStatus } from '../types/api';
+import { Logger } from '../utils/logger';
 
 export const StatusScreen: React.FC = () => {
   const theme = useTheme();
@@ -18,102 +23,267 @@ export const StatusScreen: React.FC = () => {
   const slideAnim = useRef(new Animated.Value(50)).current;
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
+  // 状態管理
+  const [realtimeData, setRealtimeData] = useState<RealtimeAnalytics | null>(null);
+  const [gameHealth, setGameHealth] = useState<GameSystemsHealth | null>(null);
+  const [occupancy, setOccupancy] = useState<OccupancyStatus | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // データ取得関数
+  const fetchStatusData = async (isRefresh = false) => {
+    try {
+      if (isRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError(null);
+
+      Logger.info('STATUS_SCREEN', 'Fetching status data', { isRefresh });
+
+      // まず基本的なヘルスチェックを試す
+      Logger.info('STATUS_SCREEN', 'Testing basic health check first');
+      const basicHealthResponse = await ApiClient.healthCheck();
+      Logger.info('STATUS_SCREEN', 'Basic health check result', {
+        success: basicHealthResponse.success,
+        data: basicHealthResponse.data,
+        error: basicHealthResponse.error,
+      });
+
+      // 並行してAPIを呼び出し
+      const [analyticsResponse, healthResponse, occupancyResponse] = await Promise.all([
+        ApiClient.getRealtimeAnalytics(),
+        ApiClient.getGameSystemsHealth(),
+        ApiClient.getVenueOccupancy(),
+      ]);
+
+      Logger.info('STATUS_SCREEN', 'API responses received', {
+        analyticsSuccess: analyticsResponse.success,
+        healthSuccess: healthResponse.success,
+        occupancySuccess: occupancyResponse.success,
+        analyticsData: analyticsResponse.data,
+        healthData: healthResponse.data,
+        occupancyData: occupancyResponse.data,
+        analyticsError: analyticsResponse.error,
+        healthError: healthResponse.error,
+        occupancyError: occupancyResponse.error,
+      });
+
+      // データを設定
+      if (analyticsResponse.success && analyticsResponse.data) {
+        setRealtimeData(analyticsResponse.data);
+        Logger.info('STATUS_SCREEN', 'Realtime data set successfully');
+      } else {
+        Logger.warn('STATUS_SCREEN', 'Realtime data not available, using fallback');
+        // フォールバックデータを設定
+        setRealtimeData({
+          timestamp: new Date().toISOString(),
+          active_groups: 0,
+          total_groups: 0,
+          games_in_progress: 0,
+          games_completed: 0,
+          venue_occupancy: {
+            current: 0,
+            max: 50,
+            percentage: 0,
+          },
+          game_statistics: [],
+          recent_actions: [],
+        });
+      }
+
+      if (healthResponse.success && healthResponse.data) {
+        setGameHealth(healthResponse.data);
+        Logger.info('STATUS_SCREEN', 'Game health data set successfully');
+      } else {
+        Logger.warn('STATUS_SCREEN', 'Game health data not available, using fallback');
+        // フォールバックデータを設定
+        setGameHealth({
+          overall_status: 'unhealthy',
+          timestamp: new Date().toISOString(),
+          response_time_ms: 0,
+          database: {
+            status: 'unhealthy',
+            latency_ms: 0,
+          },
+          games: {},
+          requestId: 'fallback',
+        });
+      }
+
+      if (occupancyResponse.success && occupancyResponse.data) {
+        setOccupancy(occupancyResponse.data);
+        Logger.info('STATUS_SCREEN', 'Occupancy data set successfully');
+      } else {
+        Logger.warn('STATUS_SCREEN', 'Occupancy data not available, using fallback');
+        // フォールバックデータを設定
+        setOccupancy({
+          max_capacity: 50,
+          current_occupancy: 0,
+          occupancy_percentage: 0,
+          updated_at: new Date().toISOString(),
+        });
+      }
+
+      // エラーチェック
+      const errors = [];
+      if (!analyticsResponse.success) {
+        errors.push('リアルタイム統計');
+        Logger.error('STATUS_SCREEN', 'Analytics API failed', analyticsResponse.error);
+      }
+      if (!healthResponse.success) {
+        errors.push('ゲームシステム状況');
+        Logger.error('STATUS_SCREEN', 'Health API failed', healthResponse.error);
+      }
+      if (!occupancyResponse.success) {
+        errors.push('会場状況');
+        Logger.error('STATUS_SCREEN', 'Occupancy API failed', occupancyResponse.error);
+      }
+
+      if (errors.length > 0) {
+        const errorMessage = `${errors.join('、')}の取得に失敗しました。フォールバックデータを表示しています。`;
+        Logger.error('STATUS_SCREEN', 'API errors detected', { errors, errorMessage });
+        setError(errorMessage);
+      } else {
+        Logger.info('STATUS_SCREEN', 'All APIs succeeded');
+        setError(null); // エラーをクリア
+      }
+
+    } catch (err) {
+      Logger.error('STATUS_SCREEN', 'Error fetching status data', err);
+      setError('データの取得中にエラーが発生しました');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
   useFocusEffect(
     React.useCallback(() => {
-      // アニメーション値をリセット
+      // アニメーション値をリセット（即座に実行）
       fadeAnim.setValue(0);
       slideAnim.setValue(50);
       scaleAnim.setValue(0.9);
       
-      // 毎回画面フォーカス時のアニメーション
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-      ]).start();
+      // アニメーションを開始（少し遅延を追加して確実にリセット後に実行）
+      const animationTimeout = setTimeout(() => {
+        Animated.parallel([
+          Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+          Animated.timing(slideAnim, {
+            toValue: 0,
+            duration: 500,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scaleAnim, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }, 50);
+
+      // データを取得
+      fetchStatusData();
+      
+      // クリーンアップ
+      return () => {
+        clearTimeout(animationTimeout);
+      };
     }, [])
   );
 
-  // 仮データ（後でAPIから取得）
-  const todaySummary = {
-    totalGroups: 45,
-    totalPeople: 180,
-    completedGames: 120,
-    averageWaitTime: 12,
+  // リフレッシュ処理
+  const onRefresh = () => {
+    fetchStatusData(true);
   };
 
-  const gameStatus = [
-    { 
-      name: 'コードハンター', 
-      description: 'プログラミングの謎を解いて進むゲーム',
-      machine1: { 
-        status: '稼働中', 
-        lastUpdate: '2分前'
-      }, 
-      machine2: { 
-        status: '稼働中', 
-        lastUpdate: '1分前'
-      } 
-    },
-    { 
-      name: 'バグスイーパー', 
-      description: 'バグを見つけて修正するゲーム',
-      machine1: { 
-        status: '稼働中', 
-        lastUpdate: '3分前'
-      }, 
-      machine2: { 
-        status: 'メンテナンス', 
-        lastUpdate: '10分前'
-      } 
-    },
-    { 
-      name: '講義室、どこですか？', 
-      description: '隠された教室を探す謎解きゲーム',
-      machine1: { 
-        status: 'エラー', 
-        lastUpdate: '5分前'
-      }, 
-      machine2: { 
-        status: '稼働中', 
-        lastUpdate: '2分前'
-      } 
-    },
-    { 
-      name: 'データハンティング', 
-      description: 'データを収集・分析するゲーム',
-      machine1: { 
-        status: '稼働中', 
-        lastUpdate: '1分前'
-      }, 
-      machine2: { 
-        status: '稼働中', 
-        lastUpdate: '1分前'
-      } 
-    },
-    { 
-      name: '謎解きラッシュ', 
-      description: '制限時間内に謎を解くゲーム',
-      machine1: { 
-        status: '準備中', 
-        lastUpdate: '15分前'
-      }, 
-      machine2: { 
-        status: '準備中', 
-        lastUpdate: '20分前'
-      } 
+  // リアルタイム更新（30秒間隔）
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!loading && !refreshing) {
+        Logger.info('STATUS_SCREEN', 'Auto-refreshing status data');
+        fetchStatusData(true);
+      }
+    }, 30000); // 30秒間隔
+
+    return () => clearInterval(interval);
+  }, [loading, refreshing]);
+
+  // データの計算
+  const todaySummary = realtimeData ? {
+    totalGroups: realtimeData.total_groups,
+    totalPeople: realtimeData.venue_occupancy.current,
+    completedGames: realtimeData.games_completed,
+    averageWaitTime: Math.round(realtimeData.venue_occupancy.percentage),
+  } : {
+    totalGroups: 0,
+    totalPeople: 0,
+    completedGames: 0,
+    averageWaitTime: 0,
+  };
+
+  // ゲーム稼働状況の計算
+  const gameStatus = gameHealth && gameHealth.games && Object.keys(gameHealth.games).length > 0 
+    ? Object.entries(gameHealth.games).map(([gameName, gameData]) => {
+    const gameDisplayNames: Record<string, { name: string; description: string }> = {
+      'CodeHunter': { name: 'コードハンター', description: 'プログラミングの謎を解いて進むゲーム' },
+      'BugSweeper': { name: 'バグスイーパー', description: 'バグを見つけて修正するゲーム' },
+      'ClassroomFinder': { name: '講義室、どこですか？', description: '隠された教室を探す謎解きゲーム' },
+      'DataHunting': { name: 'データハンティング', description: 'データを収集・分析するゲーム' },
+      'NazotokiRush': { name: '謎解きラッシュ', description: '制限時間内に謎を解くゲーム' },
+    };
+
+    const displayInfo = gameDisplayNames[gameName] || { name: gameName, description: 'ゲーム' };
+    
+    const getStatusText = (status: string, recentActivity: boolean) => {
+      if (status === 'healthy' && recentActivity) return '稼働中';
+      if (status === 'healthy' && !recentActivity) return '待機中';
+      if (status === 'unhealthy') return 'エラー';
+      return '不明';
+    };
+
+    const getLastUpdateText = (lastActivity?: string) => {
+      if (!lastActivity) return 'データなし';
+      const now = new Date();
+      const lastUpdate = new Date(lastActivity);
+      const diffMinutes = Math.floor((now.getTime() - lastUpdate.getTime()) / (1000 * 60));
+      if (diffMinutes < 1) return '1分前';
+      if (diffMinutes < 60) return `${diffMinutes}分前`;
+      const diffHours = Math.floor(diffMinutes / 60);
+      return `${diffHours}時間前`;
+    };
+
+    return {
+      name: displayInfo.name,
+      description: displayInfo.description,
+      machine1: {
+        status: getStatusText(gameData.status, gameData.recent_activity),
+        lastUpdate: getLastUpdateText(gameData.last_activity),
+      },
+      machine2: {
+        status: getStatusText(gameData.status, gameData.recent_activity),
+        lastUpdate: getLastUpdateText(gameData.last_activity),
+      },
+    };
+  }) : [
+    // フォールバック用のデフォルトゲーム状況
+    {
+      name: 'システム状況',
+      description: 'APIからデータを取得中です',
+      machine1: {
+        status: 'データ取得中',
+        lastUpdate: '確認中',
+      },
+      machine2: {
+        status: 'データ取得中',
+        lastUpdate: '確認中',
+      },
     },
   ];
 
@@ -129,10 +299,35 @@ export const StatusScreen: React.FC = () => {
         return '#ff9800';
       case 'エラー':
         return '#f44336';
+      case 'データ取得中':
+        return '#9c27b0';
+      case '不明':
+        return '#607d8b';
       default:
         return '#999';
     }
   };
+
+  // ローディング表示
+  if (loading && !realtimeData && !gameHealth && !occupancy) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <View style={styles.headerContent}>
+            <Title style={styles.headerTitle}>会場状況</Title>
+            <Paragraph style={styles.headerSubtitle}>
+              リアルタイムでの会場とゲームの状況
+            </Paragraph>
+          </View>
+          <View style={styles.headerDecoration} />
+        </View>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#000" />
+          <Text style={styles.loadingText}>データを読み込み中...</Text>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
@@ -152,12 +347,27 @@ export const StatusScreen: React.FC = () => {
         <View style={styles.headerDecoration} />
       </View>
 
+      {/* エラー表示 */}
+      {error && (
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>{error}</Text>
+        </View>
+      )}
+
       {/* スクロール可能なコンテンツ */}
       <ScrollView 
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces={true}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={['#000']}
+            tintColor="#000"
+          />
+        }
       >
         {/* 今日のサマリー */}
         <View style={styles.section}>
@@ -266,6 +476,34 @@ export const StatusScreen: React.FC = () => {
             </Animated.View>
           ))}
         </View>
+
+        {/* デバッグ情報（開発時のみ） */}
+        {__DEV__ && (
+          <View style={styles.section}>
+            <Animated.View style={{ 
+              opacity: fadeAnim,
+              transform: [{ translateY: slideAnim }]
+            }}>
+              <Title style={styles.sectionTitle}>デバッグ情報</Title>
+              <Card style={styles.debugCard}>
+                <Card.Content>
+                  <Text style={styles.debugText}>
+                    リアルタイムデータ: {realtimeData ? 'あり' : 'なし'}
+                  </Text>
+                  <Text style={styles.debugText}>
+                    ゲームヘルス: {gameHealth ? 'あり' : 'なし'}
+                  </Text>
+                  <Text style={styles.debugText}>
+                    会場状況: {occupancy ? 'あり' : 'なし'}
+                  </Text>
+                  <Text style={styles.debugText}>
+                    エラー: {error || 'なし'}
+                  </Text>
+                </Card.Content>
+              </Card>
+            </Animated.View>
+          </View>
+        )}
 
         {/* 下部の余白 */}
         <View style={styles.bottomSpacing} />
@@ -452,5 +690,44 @@ const styles = StyleSheet.create({
   },
   bottomSpacing: {
     height: 20,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 40,
+  },
+  loadingText: {
+    marginTop: 16,
+    fontSize: 16,
+    color: '#666',
+    textAlign: 'center',
+  },
+  errorContainer: {
+    backgroundColor: '#ffebee',
+    padding: 16,
+    margin: 20,
+    borderRadius: 8,
+    borderLeftWidth: 4,
+    borderLeftColor: '#f44336',
+  },
+  errorText: {
+    color: '#c62828',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  debugCard: {
+    marginBottom: 16,
+    elevation: 0,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+    borderRadius: 16,
+    backgroundColor: '#f5f5f5',
+  },
+  debugText: {
+    fontSize: 12,
+    color: '#666',
+    marginBottom: 4,
+    fontFamily: 'monospace',
   },
 }); 

@@ -112,32 +112,39 @@ export const HomeScreen: React.FC = () => {
 
   useFocusEffect(
     React.useCallback(() => {
-      // アニメーション値をリセット
+      // アニメーション値をリセット（即座に実行）
       fadeAnim.setValue(0);
       slideAnim.setValue(50);
       scaleAnim.setValue(0.9);
       
-      // 毎回画面フォーカス時のアニメーション
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-      ]).start();
+      // アニメーションを開始（少し遅延を追加して確実にリセット後に実行）
+      const animationTimeout = setTimeout(() => {
+        Animated.parallel([
+          Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+          Animated.timing(slideAnim, {
+            toValue: 0,
+            duration: 500,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scaleAnim, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }, 50);
       
       // 全データを取得
       fetchAllData();
+      
+      // クリーンアップ
+      return () => {
+        clearTimeout(animationTimeout);
+      };
     }, [])
   );
 
@@ -186,6 +193,29 @@ export const HomeScreen: React.FC = () => {
   };
 
   const venueCapacity = getVenueCapacityData();
+
+  // 初期ローディング表示
+  if (isLoading && !venueInfo && !waitingInfo.totalGroups) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <View style={styles.headerContent}>
+            <Title style={styles.welcomeTitle}>
+              ようこそ、{user?.display_name || 'スタッフ'}さん
+            </Title>
+            <Paragraph style={styles.subtitle}>
+              {APP_CONFIG.APP_NAME} - 今日も頑張りましょう！
+            </Paragraph>
+          </View>
+          <View style={styles.headerDecoration} />
+        </View>
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Paragraph style={styles.loadingText}>データを読み込み中...</Paragraph>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>

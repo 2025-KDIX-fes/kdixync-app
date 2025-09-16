@@ -10,7 +10,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
 import { APP_CONFIG } from '../constants';
 import { ApiClient } from '../services/api/ApiClient';
-import { getConfigFromEnv } from '../constants/config';
+import { getConfig } from '../constants/config';
 
 export const SettingsScreen: React.FC = () => {
   const { user, logout } = useAuthStore();
@@ -54,29 +54,36 @@ export const SettingsScreen: React.FC = () => {
 
   useFocusEffect(
     React.useCallback(() => {
-      // アニメーション値をリセット
+      // アニメーション値をリセット（即座に実行）
       fadeAnim.setValue(0);
       slideAnim.setValue(50);
       scaleAnim.setValue(0.9);
       
-      // 毎回画面フォーカス時のアニメーション
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 800,
-          useNativeDriver: true,
-        }),
-        Animated.timing(slideAnim, {
-          toValue: 0,
-          duration: 600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 1,
-          duration: 700,
-          useNativeDriver: true,
-        }),
-      ]).start();
+      // アニメーションを開始（少し遅延を追加して確実にリセット後に実行）
+      const animationTimeout = setTimeout(() => {
+        Animated.parallel([
+          Animated.timing(fadeAnim, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+          Animated.timing(slideAnim, {
+            toValue: 0,
+            duration: 500,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scaleAnim, {
+            toValue: 1,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      }, 50);
+      
+      // クリーンアップ
+      return () => {
+        clearTimeout(animationTimeout);
+      };
     }, [])
   );
 
@@ -225,7 +232,7 @@ export const SettingsScreen: React.FC = () => {
               <Card.Content style={styles.settingsContent}>
                 <List.Item
                   title="API接続状況"
-                  description={`サーバー: ${getConfigFromEnv().API_BASE_URL}`}
+                  description={`サーバー: ${getConfig().API_BASE_URL}`}
                   left={(props) => <List.Icon {...props} icon="api" />}
                   right={() => (
                     <View style={styles.apiStatusContainer}>
