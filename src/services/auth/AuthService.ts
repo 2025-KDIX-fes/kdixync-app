@@ -1,6 +1,7 @@
 import { supabase } from '../supabase/client';
 import { StaffProfile } from '../../types/models';
-import { getConfigFromEnv } from '../../constants/config';
+import { getConfig } from '../../constants/config';
+import { Logger } from '../../utils/logger';
 
 export interface LoginCredentials {
   email: string;
@@ -20,6 +21,8 @@ export class AuthService {
    * スタッフログイン
    */
   static async login(credentials: LoginCredentials): Promise<AuthResponse> {
+    Logger.auth('LOGIN', 'ログイン処理を開始', { email: credentials.email });
+    
     try {
       const { data, error } = await supabase.auth.signInWithPassword({
         email: credentials.email,
@@ -27,6 +30,7 @@ export class AuthService {
       });
 
       if (error) {
+        Logger.authError('LOGIN', 'ログインに失敗しました', error);
         return {
           success: false,
           error: error.message,
@@ -34,20 +38,30 @@ export class AuthService {
       }
 
       if (!data.user || !data.session) {
+        Logger.authError('LOGIN', 'ユーザーデータまたはセッションが見つかりません', null);
         return {
           success: false,
           error: 'ログインに失敗しました',
         };
       }
 
+      Logger.auth('LOGIN', 'Supabase認証成功、スタッフプロファイルを取得中', { userId: data.user.id });
+
       // スタッフプロファイルを取得
       const profile = await this.getStaffProfile(data.user.id);
       if (!profile) {
+        Logger.authError('LOGIN', 'スタッフプロファイルが見つかりません', null);
         return {
           success: false,
           error: 'スタッフプロファイルが見つかりません',
         };
       }
+
+      Logger.auth('LOGIN', 'ログインが正常に完了しました', { 
+        userId: data.user.id,
+        profileId: profile.id,
+        role: profile.role 
+      });
 
       return {
         success: true,
@@ -56,6 +70,7 @@ export class AuthService {
         refreshToken: data.session.refresh_token,
       };
     } catch (error) {
+      Logger.authError('LOGIN', 'ログイン処理中に予期しないエラーが発生しました', error);
       return {
         success: false,
         error: error instanceof Error ? error.message : '予期しないエラーが発生しました',
@@ -126,6 +141,8 @@ export class AuthService {
    * スタッフプロファイルを取得
    */
   private static async getStaffProfile(userId: string): Promise<StaffProfile | null> {
+    Logger.supabase('GET_PROFILE', 'スタッフプロファイルを取得中', { userId });
+    
     try {
       const { data, error } = await supabase
         .from('staff_profiles')
@@ -135,13 +152,19 @@ export class AuthService {
         .single();
 
       if (error) {
-        console.error('プロファイル取得エラー:', error);
+        Logger.supabaseError('GET_PROFILE', 'プロファイル取得に失敗しました', error);
         return null;
       }
 
+      Logger.supabase('GET_PROFILE', 'プロファイル取得成功', { 
+        profileId: data.id,
+        role: data.role,
+        name: data.name 
+      });
+
       return data as StaffProfile;
     } catch (error) {
-      console.error('プロファイル取得エラー:', error);
+      Logger.supabaseError('GET_PROFILE', 'プロファイル取得中に予期しないエラーが発生しました', error);
       return null;
     }
   }

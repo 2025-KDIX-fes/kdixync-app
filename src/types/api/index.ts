@@ -140,4 +140,56 @@ export interface LoginResponse {
   };
   access_token: string;
   refresh_token: string;
+}
+
+// 分析・統計関連のAPI型
+export interface RealtimeAnalytics {
+  timestamp: string;
+  active_groups: number;
+  total_groups: number;
+  games_in_progress: number;
+  games_completed: number;
+  venue_occupancy: {
+    current: number;
+    max: number;
+    percentage: number;
+  };
+  game_statistics: GameStatistics[];
+  recent_actions: GroupAction[];
+}
+
+export interface GameStatistics {
+  game_type: string;
+  total_plays: number;
+  average_score: number;
+  completion_rate: number;
+  current_players: number;
+}
+
+export interface GroupAction {
+  id: string;
+  group_id: string;
+  action_type: 'game_start' | 'game_complete' | 'check_in' | 'check_out' | 'card_return';
+  timestamp: string;
+  details: Record<string, any>;
+}
+
+export interface GameSystemsHealth {
+  overall_status: 'healthy' | 'unhealthy';
+  timestamp: string;
+  response_time_ms: number;
+  database: {
+    status: 'healthy' | 'unhealthy';
+    latency_ms: number;
+    error?: string;
+  };
+  games: Record<string, {
+    status: 'healthy' | 'unhealthy';
+    recent_activity: boolean;
+    last_activity?: string;
+    endpoint: string;
+    last_check: string;
+    error?: string;
+  }>;
+  requestId: string;
 } 

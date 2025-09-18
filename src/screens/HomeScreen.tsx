@@ -419,7 +419,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
   },
   welcomeTitle: {
-    fontSize: 35,
+    fontSize: 30,
     fontWeight: '700',
     paddingTop: 5,
     color: '#fff',

@@ -1,11 +1,11 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
-import { getConfigFromEnv } from '../../constants/config';
+import { getConfig } from '../../constants/config';
 
 // Supabaseクライアントの設定
-const supabaseUrl = getConfigFromEnv().SUPABASE_URL;
-const supabaseAnonKey = getConfigFromEnv().SUPABASE_ANON_KEY;
+const supabaseUrl = getConfig().SUPABASE_URL;
+const supabaseAnonKey = getConfig().SUPABASE_ANON_KEY;
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error('Supabase設定が正しく設定されていません。環境変数を確認してください。');

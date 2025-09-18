@@ -1,5 +1,6 @@
-import { getConfigFromEnv } from '../../constants/config';
+import { getConfig } from '../../constants/config';
 import { useAuthStore } from '../../store/authStore';
+import { Logger } from '../../utils/logger';
 import { 
   ApiResponse, 
   QueueStatus, 
@@ -9,7 +10,9 @@ import {
   WaitingStats,
   OccupancyStatus,
   ControlStatus,
-  VenueInfo
+  VenueInfo,
+  RealtimeAnalytics,
+  GameSystemsHealth
 } from '../../types/api';
 
 export interface ApiRequestOptions {
@@ -20,26 +23,22 @@ export interface ApiRequestOptions {
 }
 
 export class ApiClient {
-  private static baseUrl = getConfigFromEnv().API_BASE_URL;
-  private static timeout = getConfigFromEnv().API_TIMEOUT;
-  private static enableLogging = getConfigFromEnv().ENABLE_LOGGING;
+  private static baseUrl = getConfig().API_BASE_URL;
+  private static timeout = getConfig().API_TIMEOUT;
+  private static enableLogging = getConfig().ENABLE_LOGGING;
 
   /**
-   * デバッグログ出力
+   * デバッグログ出力（後方互換性のため残す）
    */
   private static log(message: string, data?: any) {
-    if (this.enableLogging) {
-      console.log(`[ApiClient] ${message}`, data || '');
-    }
+    Logger.debug('API_CLIENT', message, data);
   }
 
   /**
-   * エラーログ出力
+   * エラーログ出力（後方互換性のため残す）
    */
   private static logError(message: string, error?: any) {
-    if (this.enableLogging) {
-      console.error(`[ApiClient] ${message}`, error || '');
-    }
+    Logger.error('API_CLIENT', message, error);
   }
 
   /**
@@ -57,7 +56,10 @@ export class ApiClient {
     } = options;
 
     const fullUrl = `${this.baseUrl}${endpoint}`;
-    this.log(`${method} ${fullUrl}`, body);
+    const startTime = Date.now();
+    
+    // 詳細なネットワークログ
+    Logger.networkRequest(method, fullUrl, headers, body);
 
     try {
       // 認証トークンを取得
@@ -138,7 +140,8 @@ export class ApiClient {
         // タイムアウトをクリア
         clearTimeout(timeoutId);
         
-        this.log(`Response status: ${response.status}`);
+        const duration = Date.now() - startTime;
+        Logger.networkResponse(method, fullUrl, response.status, undefined, duration);
 
         // レスポンスを処理
         if (!response.ok) {
@@ -182,7 +185,7 @@ export class ApiClient {
 
         // 成功レスポンス
         const data = await response.json();
-        this.log('API response received', data);
+        Logger.networkResponse(method, fullUrl, response.status, data, duration);
         
         // APIレスポンスの構造を確認して適切にデータを返す
         if (data && typeof data === 'object') {
@@ -222,18 +225,22 @@ export class ApiClient {
       } catch (fetchError) {
         // タイムアウトをクリア
         clearTimeout(timeoutId);
+        const duration = Date.now() - startTime;
+        Logger.networkError(method, fullUrl, fetchError, duration);
         throw fetchError;
       }
     } catch (error) {
+      const duration = Date.now() - startTime;
+      
       // ネットワークエラーやタイムアウト
       if (error instanceof Error) {
         if (error.name === 'AbortError') {
-          this.logError('Request timeout');
+          Logger.networkError(method, fullUrl, error, duration);
           return {
             success: false,
             error: {
               code: 'TIMEOUT',
-              message: 'リクエストがタイムアウトしました',
+              message: `リクエストがタイムアウトしました（${timeout}ms）`,
               timestamp: new Date().toISOString(),
               requestId: '',
             },
@@ -241,7 +248,7 @@ export class ApiClient {
         }
       }
 
-      this.logError('Network error', error);
+      Logger.networkError(method, fullUrl, error, duration);
       return {
         success: false,
         error: {
@@ -332,6 +339,59 @@ export class ApiClient {
     const endpoint = queryString ? `/groups?${queryString}` : '/groups';
     
     return this.get<GroupsListResponse>(endpoint);
+  }
+
+  /**
+   * NFCカードIDからグループを検索
+   */
+  static async getGroupByNFC(nfcCardIdm: string): Promise<ApiResponse<VisitorGroup>> {
+    this.log('Searching group by NFC card', { nfcCardIdm });
+    
+    try {
+      const response = await this.get<VisitorGroup>(`/groups/nfc/${encodeURIComponent(nfcCardIdm)}`);
+      
+      this.log('NFC search response received', {
+        success: response.success,
+        hasData: !!response.data,
+        groupId: response.data?.group_id
+      });
+      
+      return response;
+    } catch (error) {
+      this.logError('Failed to search group by NFC', error);
+      throw error;
+    }
+  }
+
+  /**
+   * グループ名で検索（getGroupsのラッパー）
+   */
+  static async searchGroupsByName(groupName: string, options?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+  }): Promise<ApiResponse<GroupsListResponse>> {
+    this.log('Searching groups by name', { groupName, options });
+    
+    try {
+      const response = await this.getGroups({
+        search: groupName,
+        page: options?.page || 1,
+        limit: options?.limit || 20,
+        status: options?.status
+      });
+      
+      this.log('Name search response received', {
+        success: response.success,
+        hasData: !!response.data,
+        resultCount: response.data?.data?.length || 0
+      });
+      
+      return response;
+    } catch (error) {
+      this.logError('Failed to search groups by name', error);
+      throw error;
+    }
   }
 
   /**
@@ -574,6 +634,50 @@ export class ApiClient {
         error: {
           code: 'VENUE_INFO_ERROR',
           message: '会場情報の取得に失敗しました',
+          timestamp: new Date().toISOString(),
+          requestId: '',
+        },
+      };
+    }
+  }
+
+  // === 分析・統計関連 API ===
+
+  /**
+   * リアルタイム統計情報を取得
+   */
+  static async getRealtimeAnalytics(): Promise<ApiResponse<RealtimeAnalytics>> {
+    try {
+      this.log('Fetching realtime analytics');
+      return this.get<RealtimeAnalytics>('/analytics/realtime');
+    } catch (error) {
+      this.logError('Error fetching realtime analytics', error);
+      return {
+        success: false,
+        error: {
+          code: 'ANALYTICS_ERROR',
+          message: 'リアルタイム統計の取得に失敗しました',
+          timestamp: new Date().toISOString(),
+          requestId: '',
+        },
+      };
+    }
+  }
+
+  /**
+   * ゲームシステムのヘルス状況を取得
+   */
+  static async getGameSystemsHealth(): Promise<ApiResponse<GameSystemsHealth>> {
+    try {
+      this.log('Fetching game systems health');
+      return this.get<GameSystemsHealth>('/health/games');
+    } catch (error) {
+      this.logError('Error fetching game systems health', error);
+      return {
+        success: false,
+        error: {
+          code: 'GAME_HEALTH_ERROR',
+          message: 'ゲームシステム状況の取得に失敗しました',
           timestamp: new Date().toISOString(),
           requestId: '',
         },

@@ -9,7 +9,7 @@ import { LoadingScreen } from './src/components/common/LoadingScreen';
 import { useAuthStore } from './src/store/authStore';
 import { AuthService } from './src/services/auth/AuthService';
 import { supabase } from './src/services/supabase/client';
-import { logEnvironmentVariables } from './src/constants/config';
+import { logConfiguration } from './src/constants/config';
 
 // React Queryクライアント
 const queryClient = new QueryClient({
@@ -25,8 +25,8 @@ export default function App() {
   const { checkAuthState, isAuthenticated, isLoading, logout, setLoading } = useAuthStore();
 
   useEffect(() => {
-    // アプリ起動時に環境変数を出力
-    logEnvironmentVariables();
+    // アプリ起動時に設定情報を出力
+    logConfiguration();
     
     // アプリ起動時の認証状態チェック
     checkAuthState();
@@ -42,7 +42,11 @@ export default function App() {
       async (event, session) => {
         console.log('認証状態変更:', event, session?.user?.id);
         
-        if (event === 'SIGNED_IN' && session) {
+        if (event === 'INITIAL_SESSION' && session) {
+          // アプリ起動時の初期セッション
+          console.log('初期セッション検出 - 認証状態をチェックします');
+          await checkAuthState();
+        } else if (event === 'SIGNED_IN' && session) {
           // ログイン時
           await checkAuthState();
         } else if (event === 'SIGNED_OUT') {

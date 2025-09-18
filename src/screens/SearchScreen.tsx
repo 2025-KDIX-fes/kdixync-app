@@ -12,14 +12,14 @@ import { Card, Title, Paragraph, TextInput, Button, useTheme, Banner, Chip } fro
 import { useFocusEffect } from '@react-navigation/native';
 import { APP_CONFIG } from '../constants';
 import NFCService, { NFCCardData } from '../services/nfc/NFCService';
+import { ApiClient } from '../services/api/ApiClient';
+import { VisitorGroup } from '../types/api';
 
 const { width: screenWidth } = Dimensions.get('window');
 
-interface SearchResult {
-  id: string;
-  groupName: string;
-  memberCount: number;
-  status: 'waiting' | 'playing' | 'completed' | 'cancelled';
+// SearchResultはVisitorGroupをベースにして、表示用の追加情報を含む
+interface SearchResult extends VisitorGroup {
+  // 表示用の追加フィールド
   currentGame?: string;
   waitTime?: number;
   lastActivity: string;
@@ -176,50 +176,115 @@ export const SearchScreen: React.FC = () => {
   };
 
   const performSearch = async (query: string, type: 'name' | 'nfc') => {
+    console.log('Starting search:', { query, type });
     setIsLoading(true);
     setCurrentSearchQuery(query);
     setCurrentSearchType(type);
     
     try {
-      // TODO: 実際のAPI検索処理の実装
-      // const results = await searchGroups(query, type);
+      let searchResults: SearchResult[] = [];
       
-      // 仮データ（後でAPIから取得）
-      await new Promise(resolve => setTimeout(resolve, 1000)); // 1秒の遅延
+      if (type === 'name') {
+        console.log('Calling searchGroupsByName with query:', query);
+        // グループ名で検索
+        const response = await ApiClient.searchGroupsByName(query, { limit: 50 });
+        
+        console.log('Search response received:', {
+          success: response.success,
+          hasData: !!response.data,
+          dataStructure: response.data ? Object.keys(response.data) : 'no data',
+          dataDataType: response.data?.data ? typeof response.data.data : 'undefined',
+          isArray: Array.isArray(response.data?.data),
+          responseDataData: response.data?.data,
+          fullResponse: response
+        });
+        
+        if (response.success) {
+          if (response.data) {
+            // APIレスポンスの構造を確認して適切に処理
+            let groupsArray: VisitorGroup[] = [];
+            
+            if (Array.isArray(response.data)) {
+              // レスポンスが直接配列の場合
+              console.log('Response is direct array, count:', response.data.length);
+              groupsArray = response.data;
+            } else if (response.data.data && Array.isArray(response.data.data)) {
+              // レスポンスがネストした構造の場合
+              console.log('Response is nested structure, count:', response.data.data.length);
+              groupsArray = response.data.data;
+            } else {
+              console.warn('Unexpected response structure:', response.data);
+              groupsArray = [];
+            }
+            
+            console.log('Processing search results, count:', groupsArray.length);
+            searchResults = groupsArray.map(group => ({
+              ...group,
+              lastActivity: formatLastActivity(group.updated_at),
+              waitTime: calculateWaitTime(group.status, group.updated_at),
+            }));
+            console.log('Mapped search results:', searchResults);
+          } else {
+            console.warn('API succeeded but no data:', response);
+            searchResults = [];
+          }
+        } else {
+          console.error('API failed:', response.error);
+          throw new Error(response.error?.message || 'API呼び出しに失敗しました');
+        }
+      } else if (type === 'nfc') {
+        // NFCカードで検索
+        const response = await ApiClient.getGroupByNFC(query);
+        
+        if (response.success && response.data) {
+          searchResults = [{
+            ...response.data,
+            lastActivity: formatLastActivity(response.data.updated_at),
+            waitTime: calculateWaitTime(response.data.status, response.data.updated_at),
+          }];
+        } else {
+          throw new Error(response.error?.message || 'NFCカードに紐付けられたグループが見つかりませんでした');
+        }
+      }
       
-      const mockResults: SearchResult[] = [
-        {
-          id: '1',
-          groupName: 'サンプルグループA',
-          memberCount: 4,
-          status: 'waiting',
-          waitTime: 15,
-          lastActivity: '10分前',
-        },
-        {
-          id: '2',
-          groupName: 'サンプルグループB',
-          memberCount: 3,
-          status: 'playing',
-          currentGame: 'ゲーム1',
-          lastActivity: '5分前',
-        },
-        {
-          id: '3',
-          groupName: 'サンプルグループC',
-          memberCount: 5,
-          status: 'completed',
-          lastActivity: '30分前',
-        },
-      ];
-      
-      setSearchResults(mockResults);
+      setSearchResults(searchResults);
       setIsSearching(true);
       animateToResults();
-    } catch (error) {
-      console.error('Search error:', error);
-      Alert.alert('エラー', '検索中にエラーが発生しました');
+      
+    } catch (error: any) {
+      console.error('Search error caught:', {
+        error,
+        errorType: typeof error,
+        errorMessage: error?.message,
+        errorCode: error?.code,
+        errorStack: error?.stack,
+        query,
+        type
+      });
+      
+      let errorMessage = '検索中にエラーが発生しました';
+      
+      if (error.message) {
+        errorMessage = error.message;
+      } else if (typeof error === 'string') {
+        errorMessage = error;
+      }
+      
+      // ネットワークエラーの場合
+      if (error.code === 'NETWORK_ERROR' || error.message?.includes('network')) {
+        errorMessage = 'ネットワーク接続を確認してください';
+      }
+      // 404エラーの場合
+      else if (error.code === 'GROUP_NOT_FOUND' || error.message?.includes('not found')) {
+        errorMessage = type === 'nfc' 
+          ? 'NFCカードに紐付けられたグループが見つかりませんでした'
+          : '該当するグループが見つかりませんでした';
+      }
+      
+      console.log('Final error message to show user:', errorMessage);
+      Alert.alert('検索エラー', errorMessage);
     } finally {
+      console.log('Search completed, setting loading to false');
       setIsLoading(false);
     }
   };
@@ -260,16 +325,126 @@ export const SearchScreen: React.FC = () => {
     }
   };
 
+  // 日時を時刻表示にフォーマット
+  const formatDateTime = (dateTimeString: string): string => {
+    try {
+      const date = new Date(dateTimeString);
+      const now = new Date();
+      
+      // 今日の日付かどうかチェック
+      const isToday = date.toDateString() === now.toDateString();
+      
+      // 昨日かどうかチェック
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      const isYesterday = date.toDateString() === yesterday.toDateString();
+      
+      if (isToday) {
+        // 今日の場合は「今日 HH:MM」で表示
+        return `今日 ${date.toLocaleTimeString('ja-JP', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        })}`;
+      } else if (isYesterday) {
+        // 昨日の場合は「昨日 HH:MM」で表示
+        return `昨日 ${date.toLocaleTimeString('ja-JP', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        })}`;
+      } else {
+        // それ以外の場合は「M/D HH:MM」で表示
+        return date.toLocaleString('ja-JP', {
+          month: 'numeric',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false
+        });
+      }
+    } catch (error) {
+      console.error('Error formatting datetime:', error);
+      return '不明';
+    }
+  };
+
+  // 詳細な日時表示（秒まで含む）
+  const formatDetailedDateTime = (dateTimeString: string): string => {
+    try {
+      const date = new Date(dateTimeString);
+      return date.toLocaleString('ja-JP', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+    } catch (error) {
+      console.error('Error formatting detailed datetime:', error);
+      return '不明';
+    }
+  };
+
+  // 最終活動時間をフォーマット（相対時間版も残す）
+  const formatLastActivity = (updatedAt: string): string => {
+    try {
+      const updatedTime = new Date(updatedAt);
+      const now = new Date();
+      const diffMs = now.getTime() - updatedTime.getTime();
+      const diffMinutes = Math.floor(diffMs / (1000 * 60));
+      const diffHours = Math.floor(diffMinutes / 60);
+      const diffDays = Math.floor(diffHours / 24);
+
+      if (diffMinutes < 1) {
+        return 'たった今';
+      } else if (diffMinutes < 60) {
+        return `${diffMinutes}分前`;
+      } else if (diffHours < 24) {
+        return `${diffHours}時間前`;
+      } else {
+        return `${diffDays}日前`;
+      }
+    } catch (error) {
+      console.error('Error formatting last activity:', error);
+      return '不明';
+    }
+  };
+
+  // 待機時間を計算
+  const calculateWaitTime = (status: string, updatedAt: string): number | undefined => {
+    if (status !== 'waiting') {
+      return undefined;
+    }
+    
+    try {
+      const updatedTime = new Date(updatedAt);
+      const now = new Date();
+      const diffMs = now.getTime() - updatedTime.getTime();
+      const diffMinutes = Math.floor(diffMs / (1000 * 60));
+      
+      // 待機時間は最低5分、最大120分として計算
+      return Math.max(5, Math.min(120, diffMinutes + 10));
+    } catch (error) {
+      console.error('Error calculating wait time:', error);
+      return undefined;
+    }
+  };
+
   const getStatusColor = (status: string) => {
     switch (status) {
+      case 'registered':
+        return '#9e9e9e';
       case 'waiting':
         return '#ff9800';
-      case 'playing':
+      case 'called':
+        return '#ff5722';
+      case 'entered':
         return '#4caf50';
       case 'completed':
         return '#2196f3';
-      case 'cancelled':
-        return '#f44336';
       default:
         return '#999';
     }
@@ -277,14 +452,16 @@ export const SearchScreen: React.FC = () => {
 
   const getStatusLabel = (status: string) => {
     switch (status) {
+      case 'registered':
+        return '登録済み';
       case 'waiting':
         return '待機中';
-      case 'playing':
-        return 'プレイ中';
+      case 'called':
+        return '呼び出し済み';
+      case 'entered':
+        return '入場済み';
       case 'completed':
         return '完了';
-      case 'cancelled':
-        return 'キャンセル';
       default:
         return '不明';
     }
@@ -404,11 +581,11 @@ export const SearchScreen: React.FC = () => {
                 >
                   <Card 
                     style={styles.resultCard}
-                    onPress={() => handleGroupDetail(result.id)}
+                    onPress={() => handleGroupDetail(result.group_id)}
                   >
                     <Card.Content style={styles.resultContent}>
                       <View style={styles.resultHeader}>
-                        <Title style={styles.groupName}>{result.groupName}</Title>
+                        <Title style={styles.groupName}>{result.group_name}</Title>
                         <Chip 
                           style={[
                             styles.statusChip,
@@ -422,18 +599,35 @@ export const SearchScreen: React.FC = () => {
                       
                       <View style={styles.resultDetails}>
                         <View style={styles.detailRow}>
-                          <Paragraph style={styles.detailLabel}>メンバー数:</Paragraph>
-                          <Paragraph style={styles.detailValue}>{result.memberCount}人</Paragraph>
+                          <Paragraph style={styles.detailLabel}>グループID:</Paragraph>
+                          <Paragraph style={styles.detailValue}>{result.group_id.substring(0, 8)}...</Paragraph>
                         </View>
+                        
+                        <View style={styles.detailRow}>
+                          <Paragraph style={styles.detailLabel}>メンバー数:</Paragraph>
+                          <Paragraph style={styles.detailValue}>{result.member_count}人</Paragraph>
+                        </View>
+                        
+                        <View style={styles.detailRow}>
+                          <Paragraph style={styles.detailLabel}>待ち番号:</Paragraph>
+                          <Paragraph style={styles.detailValue}>{result.queue_number}</Paragraph>
+                        </View>
+                        
+                        {result.nfc_card_idm && (
+                          <View style={styles.detailRow}>
+                            <Paragraph style={styles.detailLabel}>NFCカード:</Paragraph>
+                            <Paragraph style={styles.detailValue}>紐付け済み</Paragraph>
+                          </View>
+                        )}
                         
                         {result.status === 'waiting' && result.waitTime && (
                           <View style={styles.detailRow}>
-                            <Paragraph style={styles.detailLabel}>待機時間:</Paragraph>
+                            <Paragraph style={styles.detailLabel}>推定待機時間:</Paragraph>
                             <Paragraph style={styles.detailValue}>約{result.waitTime}分</Paragraph>
                           </View>
                         )}
                         
-                        {result.status === 'playing' && result.currentGame && (
+                        {result.status === 'entered' && result.currentGame && (
                           <View style={styles.detailRow}>
                             <Paragraph style={styles.detailLabel}>現在のゲーム:</Paragraph>
                             <Paragraph style={styles.detailValue}>{result.currentGame}</Paragraph>
@@ -441,8 +635,13 @@ export const SearchScreen: React.FC = () => {
                         )}
                         
                         <View style={styles.detailRow}>
-                          <Paragraph style={styles.detailLabel}>最終活動:</Paragraph>
-                          <Paragraph style={styles.detailValue}>{result.lastActivity}</Paragraph>
+                          <Paragraph style={styles.detailLabel}>登録日時:</Paragraph>
+                          <Paragraph style={styles.detailValue}>{formatDateTime(result.registered_at)}</Paragraph>
+                        </View>
+                        
+                        <View style={styles.detailRow}>
+                          <Paragraph style={styles.detailLabel}>最終更新:</Paragraph>
+                          <Paragraph style={styles.detailValue}>{formatDateTime(result.updated_at)}</Paragraph>
                         </View>
                       </View>
                     </Card.Content>

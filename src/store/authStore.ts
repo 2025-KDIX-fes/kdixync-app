@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StaffProfile } from '../types';
 import { AuthService, LoginCredentials } from '../services/auth/AuthService';
 import { supabase } from '../services/supabase/client';
+import { Logger } from '../utils/logger';
 
 interface AuthState {
   // 認証状態
@@ -111,13 +112,25 @@ export const useAuthStore = create<AuthState>()(
 
       // 認証状態をチェック
       checkAuthState: async () => {
+        Logger.auth('CHECK_AUTH', '認証状態をチェック中');
+        
         try {
           const session = await AuthService.getCurrentSession();
           
           if (session && session.user) {
+            Logger.auth('CHECK_AUTH', '有効なセッションを検出、プロファイルを取得中', { 
+              userId: session.user.id,
+              hasAccessToken: !!session.access_token 
+            });
+            
             // セッションが有効な場合、スタッフプロファイルを取得
             const staffProfile = await get().getStaffProfile(session.user.id);
             if (staffProfile) {
+              Logger.auth('CHECK_AUTH', '認証状態チェック成功、ユーザーを認証済みに設定', {
+                profileId: staffProfile.id,
+                role: staffProfile.role
+              });
+              
               set({
                 isAuthenticated: true,
                 user: staffProfile,
@@ -128,7 +141,7 @@ export const useAuthStore = create<AuthState>()(
               return;
             } else {
               // プロファイル取得失敗時もローディング状態を解除
-              console.warn('スタッフプロファイルの取得に失敗しました。ログアウトします。');
+              Logger.authError('CHECK_AUTH', 'スタッフプロファイルの取得に失敗しました。ログアウトします。', null);
               set({
                 isAuthenticated: false,
                 user: null,
@@ -141,6 +154,7 @@ export const useAuthStore = create<AuthState>()(
           }
           
           // セッションが無効な場合
+          Logger.auth('CHECK_AUTH', '有効なセッションが見つかりません、未認証状態に設定');
           set({
             isAuthenticated: false,
             user: null,
@@ -149,7 +163,7 @@ export const useAuthStore = create<AuthState>()(
             isLoading: false,
           });
         } catch (error) {
-          console.error('認証状態チェックエラー:', error);
+          Logger.authError('CHECK_AUTH', '認証状態チェック中にエラーが発生しました', error);
           set({
             isAuthenticated: false,
             user: null,
@@ -162,19 +176,26 @@ export const useAuthStore = create<AuthState>()(
 
       // スタッフプロファイルを取得（プライベートメソッド）
       getStaffProfile: async (userId: string) => {
+        Logger.supabase('GET_PROFILE_STORE', 'ストアからスタッフプロファイルを取得中', { userId });
+        
         try {
           // 現在のセッション状態を確認
           const { data: { session }, error: sessionError } = await supabase.auth.getSession();
           
           if (sessionError) {
-            console.error('セッション確認エラー:', sessionError);
+            Logger.supabaseError('GET_PROFILE_STORE', 'セッション確認エラー', sessionError);
             return null;
           }
 
           if (!session || !session.access_token) {
-            console.error('有効なセッションが見つかりません');
+            Logger.supabaseError('GET_PROFILE_STORE', '有効なセッションが見つかりません', null);
             return null;
           }
+
+          Logger.supabase('GET_PROFILE_STORE', 'セッション確認成功、プロファイルクエリを実行中', {
+            userId,
+            hasAccessToken: !!session.access_token
+          });
 
           // Supabaseクエリ（自動的に現在のセッションのJWTトークンを使用）
           const { data, error } = await supabase
@@ -185,17 +206,33 @@ export const useAuthStore = create<AuthState>()(
             .single();
 
           if (error) {
-            console.error('プロファイル取得エラー:', error);
+            Logger.supabaseError('GET_PROFILE_STORE', 'プロファイル取得エラー', error);
+            
             // RLSエラーの場合は認証問題として扱う
             if (error.code === 'PGRST116' || error.message.includes('RLS')) {
-              console.error('RLS権限エラー: トークンが無効または権限不足');
+              Logger.supabaseError('GET_PROFILE_STORE', 'RLS権限エラー: トークンが無効または権限不足', error);
+            }
+            // ネットワークエラーの場合は詳細ログを出力
+            if (error.message && error.message.includes('Network request failed')) {
+              Logger.supabaseError('GET_PROFILE_STORE', 'ネットワークエラー: Supabaseサーバーへの接続に失敗しました', error);
             }
             return null;
           }
 
+          Logger.supabase('GET_PROFILE_STORE', 'プロファイル取得成功', {
+            profileId: data.id,
+            role: data.role,
+            name: data.name
+          });
+
           return data as StaffProfile;
         } catch (error) {
-          console.error('プロファイル取得エラー:', error);
+          Logger.supabaseError('GET_PROFILE_STORE', 'プロファイル取得中に予期しないエラーが発生しました', error);
+          
+          // ネットワークエラーの詳細ログ
+          if (error instanceof Error && error.message.includes('Network request failed')) {
+            Logger.supabaseError('GET_PROFILE_STORE', 'ネットワーク接続エラー: インターネット接続またはSupabaseサービスの状態を確認してください', error);
+          }
           return null;
         }
       },
