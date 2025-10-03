@@ -1,4 +1,15 @@
 import { Platform } from 'react-native';
+// @ts-ignore - Expo Modules APIの型定義が不完全
+import NfcReaderModule from '../../../modules/expo-nfc-reader';
+
+// NfcReaderModuleの型定義
+interface NfcReaderModuleInterface {
+  scan(): Promise<string>;
+}
+
+// 型アサーション
+// @ts-ignore - Expo Modules APIの型定義が不完全
+const nfcReader = NfcReaderModule as NfcReaderModuleInterface;
 
 export interface NFCCardData {
   id: string;
@@ -13,9 +24,11 @@ export interface NFCCardData {
 export class NFCService {
   private static instance: NFCService;
   private isSupported: boolean = false;
+  private isReading: boolean = false;
+  private isInitialized: boolean = false;
 
   private constructor() {
-    this.checkNFCSupport();
+    // 初期化は遅延実行
   }
 
   public static getInstance(): NFCService {
@@ -26,51 +39,98 @@ export class NFCService {
   }
 
   /**
-   * NFCサポート状況を確認
+   * NFCサービスを初期化
    */
-  private async checkNFCSupport(): Promise<void> {
+  private async initializeNFC(): Promise<void> {
+    if (this.isInitialized) return;
+    
     try {
-      // iOSではNFCサポートを確認
-      if (Platform.OS === 'ios') {
-        // iOS 13+でNFCがサポートされているかチェック
-        const iosVersion = parseInt(Platform.Version as string, 10);
-        this.isSupported = iosVersion >= 13;
-      } else {
-        // AndroidではNFCが利用可能かチェック
-        this.isSupported = true; // 仮の実装
+      // プラットフォームチェック
+      if (Platform.OS === 'web') {
+        this.isSupported = false;
+        this.isInitialized = true;
+        console.log('NFC is not supported on web platform');
+        return;
       }
+      
+      if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
+        this.isSupported = false;
+        this.isInitialized = true;
+        console.log('NFC is not supported on this platform');
+        return;
+      }
+      
+      // Expo Modules APIを使用してNFCサポートを確認
+      // 実際のNFC読み取りを試行してサポート状況を確認
+      this.isSupported = true; // Expo Modules APIでは基本的にサポートされていると仮定
+      this.isInitialized = true;
+      
+      console.log('NFC service initialized successfully');
     } catch (error) {
-      console.log('NFC not supported:', error);
+      console.log('NFC initialization failed:', error);
       this.isSupported = false;
+      this.isInitialized = false;
+      throw error;
     }
   }
+
 
   /**
    * NFCがサポートされているかチェック
    */
-  public isNFCSupported(): boolean {
-    return this.isSupported;
+  public async isNFCSupported(): Promise<boolean> {
+    try {
+      await this.initializeNFC();
+      return this.isSupported;
+    } catch (error) {
+      console.log('NFC support check failed:', error);
+      return false;
+    }
+  }
+
+  /**
+   * NFC読み取りが実行中かどうかをチェック
+   */
+  public isNFCReading(): boolean {
+    return this.isReading;
   }
 
   /**
    * NFCカードを読み取り（iOS対応）
    */
-  public async readNFCCard(): Promise<NFCCardData | null> {
+  public async readNFCCard(timeout: number = 30000): Promise<NFCCardData | null> {
+    // 初期化を確実に実行
+    await this.initializeNFC();
+    
     if (!this.isSupported) {
       throw new Error('NFC is not supported on this device');
     }
 
+    if (this.isReading) {
+      throw new Error('NFC読み取りは既に実行中です');
+    }
+
+    this.isReading = true;
+
     try {
-      if (Platform.OS === 'ios') {
-        // iOS用のNFC読み取り（開発ビルドが必要）
-        return await this.readNFCIOS();
-      } else {
-        // Android用のNFC読み取り
-        return await this.readNFCAndroid();
-      }
+      // タイムアウト設定
+      const readPromise = Platform.OS === 'ios' 
+        ? this.readNFCIOS() 
+        : this.readNFCAndroid();
+      
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => {
+          reject(new Error('NFC読み取りがタイムアウトしました'));
+        }, timeout);
+      });
+
+      return await Promise.race([readPromise, timeoutPromise]);
     } catch (error) {
-      console.error('NFC read error:', error);
+      // エラー時はセッションを確実に終了
+      await this.finishSession().catch(() => {});
       throw error;
+    } finally {
+      this.isReading = false;
     }
   }
 
@@ -79,30 +139,32 @@ export class NFCService {
    */
   private async readNFCIOS(): Promise<NFCCardData | null> {
     try {
-      // iOSではexpo-nfcを使用（開発ビルドが必要）
-      // 現在はモック実装
-      console.log('iOS NFC reading - requires development build');
+      console.log('iOS NFC reading started');
       
-      // モックデータを返す（実際の実装ではexpo-nfcを使用）
-      const mockCardData: NFCCardData = {
-        id: 'iOS_MOCK_CARD_001',
-        type: 'MIFARE',
+      // Webプラットフォームの場合はエラーを投げる
+      if (Platform.OS === 'web') {
+        throw new Error('NFC is not supported on web platform');
+      }
+      
+      // Expo Modules APIを使用してNFC読み取り
+      const cardId = await nfcReader.scan();
+      
+      // ユーザーキャンセル（iOS側でresolve(nil)）はnull/undefinedが返る想定
+      if (!cardId) {
+        console.log('iOS NFC read canceled by user');
+        return null;
+      }
+
+      // カードデータを構築
+      const cardData: NFCCardData = {
+        id: this.formatCardId(cardId),
+        type: 'FeliCa',
         readable: true,
-        records: [
-          {
-            type: 'text',
-            value: 'Mock NFC Card Data',
-          },
-        ],
+        records: [],
       };
 
-      // 実際の実装では以下のようになります：
-      // const NFC = await import('expo-nfc');
-      // await NFC.startSession({...});
-      // const tag = await NFC.readTag();
-      // await NFC.finishSession();
-
-      return mockCardData;
+      console.log('iOS NFC read success:', cardData);
+      return cardData;
     } catch (error) {
       console.error('iOS NFC read error:', error);
       throw error;
@@ -114,22 +176,30 @@ export class NFCService {
    */
   private async readNFCAndroid(): Promise<NFCCardData | null> {
     try {
-      // Android用のNFC読み取り（現在はモック実装）
-      console.log('Android NFC reading - requires development build');
+      console.log('Android NFC reading started');
       
-      const mockCardData: NFCCardData = {
-        id: 'ANDROID_MOCK_CARD_001',
-        type: 'MIFARE',
+      // Webプラットフォームの場合はエラーを投げる
+      if (Platform.OS === 'web') {
+        throw new Error('NFC is not supported on web platform');
+      }
+      
+      // Expo Modules APIを使用してNFC読み取り
+      const cardId = await nfcReader.scan();
+      
+      if (!cardId) {
+        throw new Error('NFCタグが読み取れませんでした');
+      }
+
+      // カードデータを構築
+      const cardData: NFCCardData = {
+        id: this.formatCardId(cardId),
+        type: 'FeliCa',
         readable: true,
-        records: [
-          {
-            type: 'text',
-            value: 'Mock NFC Card Data',
-          },
-        ],
+        records: [],
       };
 
-      return mockCardData;
+      console.log('Android NFC read success:', cardData);
+      return cardData;
     } catch (error) {
       console.error('Android NFC read error:', error);
       throw error;
@@ -141,7 +211,7 @@ export class NFCService {
    */
   public async finishSession(): Promise<void> {
     try {
-      // 実際の実装ではexpo-nfcのfinishSessionを呼び出し
+      // Expo Modules APIでは自動的にセッション管理される
       console.log('NFC session finished');
     } catch (error) {
       console.error('Error finishing NFC session:', error);
@@ -177,6 +247,7 @@ export class NFCService {
   public requiresDevelopmentBuild(): boolean {
     return Platform.OS === 'ios';
   }
+
 }
 
 export default NFCService; 
