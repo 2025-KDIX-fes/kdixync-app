@@ -523,6 +523,37 @@ paths:
                       data:
                         $ref: '#/components/schemas/GroupSummary'
 
+  /groups/nfc/{nfc_card_idm}/game-status:
+    get:
+      summary: ゲームプレイ状況確認
+      description: NFCカードIDからゲームプレイ状況のみを高速取得
+      tags:
+        - Groups
+      parameters:
+        - name: nfc_card_idm
+          in: path
+          required: true
+          description: NFCカードIDm
+          schema:
+            type: string
+            example: "0123456789ABCDEF"
+      responses:
+        '200':
+          description: ゲームプレイ状況
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/GroupGameStatusResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   # ゲーム管理エンドポイント
   /games/{gameType}/scores:
     post:
@@ -1494,6 +1525,11 @@ components:
         - member_count
         - queue_number
         - status
+        - codehunter_played
+        - bugsweeper_played
+        - classroomfinder_played
+        - datahunting_played
+        - nazotokirush_played
         - registered_at
         - updated_at
       properties:
@@ -1521,6 +1557,26 @@ components:
           example: 1001
         status:
           $ref: '#/components/schemas/GroupStatus'
+        codehunter_played:
+          type: boolean
+          description: CodeHunterゲームのプレイ状況
+          example: true
+        bugsweeper_played:
+          type: boolean
+          description: BugSweeperゲームのプレイ状況
+          example: false
+        classroomfinder_played:
+          type: boolean
+          description: ClassroomFinderゲームのプレイ状況
+          example: true
+        datahunting_played:
+          type: boolean
+          description: DataHuntingゲームのプレイ状況
+          example: false
+        nazotokirush_played:
+          type: boolean
+          description: NazotokiRushゲームのプレイ状況
+          example: false
         registered_at:
           type: string
           format: date-time
@@ -1542,12 +1598,47 @@ components:
         - completed
       description: |
         グループステータス:
-        - registered: 登録済み
-        - waiting: 待機中
+        - registered: 登録済み（現在は使用されず、登録時に自動的にwaitingに設定される）
+        - waiting: 待機中（登録と同時に待機列に追加される）
         - called: 呼び出し済み
         - entered: 入場済み
         - completed: 完了
       example: "waiting"
+
+    GroupGameStatusResponse:
+      type: object
+      required:
+        - group_id
+        - group_name
+        - games_played
+      properties:
+        group_id:
+          type: string
+          description: グループID
+          example: "01234567-89ab-cdef-0123-456789abcdef"
+        group_name:
+          type: string
+          description: グループ名
+          example: "田中グループ"
+        games_played:
+          type: object
+          description: 各ゲームのプレイ状況
+          properties:
+            CodeHunter:
+              type: boolean
+              example: true
+            BugSweeper:
+              type: boolean
+              example: false
+            ClassroomFinder:
+              type: boolean
+              example: true
+            DataHunting:
+              type: boolean
+              example: false
+            NazotokiRush:
+              type: boolean
+              example: false
 
     CreateGroupRequest:
       type: object
@@ -1764,6 +1855,25 @@ components:
         member_count:
           type: integer
           example: 4
+        games_played_status:
+          type: object
+          description: 各ゲームのプレイ状況
+          properties:
+            CodeHunter:
+              type: boolean
+              example: true
+            BugSweeper:
+              type: boolean
+              example: true
+            ClassroomFinder:
+              type: boolean
+              example: true
+            DataHunting:
+              type: boolean
+              example: true
+            NazotokiRush:
+              type: boolean
+              example: true
         scores:
           type: array
           items:
@@ -2038,6 +2148,25 @@ components:
           type: number
           format: float
           example: 60.0
+        games_played_status:
+          type: object
+          description: 各ゲームのプレイ状況
+          properties:
+            CodeHunter:
+              type: boolean
+              example: true
+            BugSweeper:
+              type: boolean
+              example: false
+            ClassroomFinder:
+              type: boolean
+              example: true
+            DataHunting:
+              type: boolean
+              example: false
+            NazotokiRush:
+              type: boolean
+              example: false
         scores:
           type: array
           items:

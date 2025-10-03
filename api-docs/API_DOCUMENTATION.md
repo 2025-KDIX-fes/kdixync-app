@@ -119,6 +119,18 @@ X-API-Key: your-api-key
 }
 ```
 
+#### NFCカードからグループ取得
+```http
+GET /api/v1/groups/nfc/{nfc_card_idm}
+X-API-Key: your-api-key
+```
+
+#### ゲームプレイ状況確認（新規）
+```http
+GET /api/v1/groups/nfc/{nfc_card_idm}/game-status
+X-API-Key: your-api-key
+```
+
 ### 2. ゲーム管理
 
 #### スコア記録
@@ -143,6 +155,12 @@ GET /api/v1/games/CodeHunter/ranking
 X-API-Key: your-api-key
 ```
 
+#### グループ別スコア取得
+```http
+GET /api/v1/groups/{id}/scores
+X-API-Key: your-api-key
+```
+
 ### 3. 待ち行列管理
 
 #### 次の番号呼び出し
@@ -154,6 +172,12 @@ X-API-Key: your-api-key
 #### 待ち状況取得
 ```http
 GET /api/v1/groups/{id}/wait-info
+X-API-Key: your-api-key
+```
+
+#### グループ進捗取得
+```http
+GET /api/v1/groups/{id}/progress
 X-API-Key: your-api-key
 ```
 
@@ -196,6 +220,11 @@ X-API-Key: your-api-key
   "member_count": 4,
   "queue_number": 1001,
   "status": "waiting",
+  "codehunter_played": true,
+  "bugsweeper_played": false,
+  "classroomfinder_played": true,
+  "datahunting_played": false,
+  "nazotokirush_played": false,
   "registered_at": "2024-01-01T10:00:00.000Z",
   "updated_at": "2024-01-01T10:30:00.000Z"
 }
@@ -207,6 +236,13 @@ X-API-Key: your-api-key
 - `called`: 呼び出し済み
 - `entered`: 入場済み
 - `completed`: 完了
+
+#### ゲームプレイ状況
+- `codehunter_played`: CodeHunterゲームのプレイ状況（boolean）
+- `bugsweeper_played`: BugSweeperゲームのプレイ状況（boolean）
+- `classroomfinder_played`: ClassroomFinderゲームのプレイ状況（boolean）
+- `datahunting_played`: DataHuntingゲームのプレイ状況（boolean）
+- `nazotokirush_played`: NazotokiRushゲームのプレイ状況（boolean）
 
 ### GameScore（ゲームスコア）
 
