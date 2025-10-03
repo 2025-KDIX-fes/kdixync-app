@@ -1,4 +1,4 @@
-import { MD3LightTheme, configureFonts } from 'react-native-paper';
+import { MD3LightTheme, MD3DarkTheme, configureFonts } from 'react-native-paper';
 
 // カスタムフォント設定
 const fontConfig = {
@@ -109,8 +109,8 @@ const fontConfig = {
   },
 };
 
-// 白黒モダンテーマ
-export const customTheme = {
+// ライトテーマ（白黒モダン）
+export const lightTheme = {
   ...MD3LightTheme,
   fonts: configureFonts({ config: fontConfig }),
   colors: {
@@ -119,7 +119,7 @@ export const customTheme = {
     primary: '#000000',
     onPrimary: '#ffffff',
     primaryContainer: '#f0f0f0',
-    onPrimaryContainer: '#000000',
+    onPrimaryContainer: '#333333',
     
     // セカンダリカラー（グレー）
     secondary: '#666666',
@@ -177,4 +177,77 @@ export const customTheme = {
   animation: {
     scale: 1.0,
   },
-}; 
+};
+
+// ダークテーマ（白黒モダン）
+export const darkTheme = {
+  ...MD3DarkTheme,
+  fonts: configureFonts({ config: fontConfig }),
+  colors: {
+    ...MD3DarkTheme.colors,
+    // プライマリカラー（白）
+    primary: '#ffffff',
+    onPrimary: '#000000',
+    primaryContainer: '#333333',
+    onPrimaryContainer: '#ffffff',
+    
+    // セカンダリカラー（グレー）
+    secondary: '#999999',
+    onSecondary: '#000000',
+    secondaryContainer: '#2a2a2a',
+    onSecondaryContainer: '#cccccc',
+    
+    // テルティアリカラー（ダークグレー）
+    tertiary: '#666666',
+    onTertiary: '#000000',
+    tertiaryContainer: '#1f1f1f',
+    onTertiaryContainer: '#999999',
+    
+    // エラーカラー（赤）
+    error: '#f44336',
+    onError: '#ffffff',
+    errorContainer: '#4a1a1a',
+    onErrorContainer: '#ffcdd2',
+    
+    // 背景色
+    background: '#121212',
+    onBackground: '#ffffff',
+    surface: '#1e1e1e',
+    onSurface: '#ffffff',
+    surfaceVariant: '#2a2a2a',
+    onSurfaceVariant: '#cccccc',
+    
+    // アウトライン
+    outline: '#404040',
+    outlineVariant: '#333333',
+    
+    // シャドウ
+    shadow: '#000000',
+    scrim: '#000000',
+    
+    // 逆色
+    inverseSurface: '#ffffff',
+    inverseOnSurface: '#000000',
+    inversePrimary: '#000000',
+    
+    // その他
+    surfaceDisabled: '#2a2a2a',
+    onSurfaceDisabled: '#666666',
+    elevation: {
+      level0: 'transparent',
+      level1: '#1f1f1f',
+      level2: '#2a2a2a',
+      level3: '#333333',
+      level4: '#404040',
+      level5: '#4a4a4a',
+    },
+  },
+  // カスタムプロパティ
+  roundness: 12,
+  animation: {
+    scale: 1.0,
+  },
+};
+
+// 後方互換性のため
+export const customTheme = lightTheme; 

@@ -9,7 +9,9 @@ import {
   Dimensions,
 } from 'react-native';
 import { TextInput, Button, Card, Title, useTheme } from 'react-native-paper';
+import { StatusBar } from 'expo-status-bar';
 import { useAuthStore } from '../../store/authStore';
+import { useThemeStore } from '../../store/themeStore';
 import { APP_CONFIG } from '../../constants';
 
 const { width } = Dimensions.get('window');
@@ -20,6 +22,7 @@ export const LoginScreen: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   
   const { login, setLoading } = useAuthStore();
+  const { isDark } = useThemeStore();
   const theme = useTheme();
 
   const handleLogin = async () => {
@@ -49,21 +52,23 @@ export const LoginScreen: React.FC = () => {
 
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      {/* ステータスバー */}
+      <StatusBar style={isDark ? 'dark' : 'light'} />
       <View style={styles.content}>
         {/* ヘッダー部分 */}
         <View style={styles.header}>
           <View style={styles.logoContainer}>
-            <Text style={styles.logoText}>KDIX</Text>
+            <Text style={[styles.logoText, { color: theme.colors.onBackground }]}>KDIX</Text>
             <Text style={styles.logoSubtext}>fes</Text>
           </View>
           <Text style={styles.appName}>{APP_CONFIG.APP_NAME}</Text>
         </View>
 
         {/* ログインフォーム */}
-        <Card style={styles.card}>
+        <Card style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
           <Card.Content style={styles.cardContent}>
             <Title style={styles.title}>スタッフログイン</Title>
             <Text style={styles.subtitle}>イベント管理システムにアクセス</Text>
@@ -73,7 +78,7 @@ export const LoginScreen: React.FC = () => {
               value={email}
               onChangeText={setEmail}
               mode="outlined"
-              style={styles.input}
+              style={[styles.input, { backgroundColor: theme.colors.surface }]}
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
@@ -87,7 +92,7 @@ export const LoginScreen: React.FC = () => {
               value={password}
               onChangeText={setPassword}
               mode="outlined"
-              style={styles.input}
+              style={[styles.input, { backgroundColor: theme.colors.surface }]}
               secureTextEntry
               autoComplete="password"
               left={<TextInput.Icon icon="lock" />}
@@ -127,7 +132,6 @@ export const LoginScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
   content: {
     flex: 1,
@@ -147,7 +151,6 @@ const styles = StyleSheet.create({
   logoText: {
     fontSize: 48,
     fontWeight: '900',
-    color: '#000',
     letterSpacing: 2,
   },
   logoSubtext: {
@@ -165,8 +168,6 @@ const styles = StyleSheet.create({
     elevation: 0,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
-    backgroundColor: '#fafafa',
   },
   cardContent: {
     padding: 32,
@@ -187,7 +188,6 @@ const styles = StyleSheet.create({
   },
   input: {
     marginBottom: 20,
-    backgroundColor: '#fff',
     borderRadius: 8,
   },
   button: {

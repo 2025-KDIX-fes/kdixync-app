@@ -3,10 +3,10 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
 import { Provider as PaperProvider } from 'react-native-paper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { customTheme } from './src/constants/theme';
 import { RootNavigator } from './src/navigation/MainNavigator';
 import { LoadingScreen } from './src/components/common/LoadingScreen';
 import { useAuthStore } from './src/store/authStore';
+import { useThemeStore } from './src/store/themeStore';
 import { AuthService } from './src/services/auth/AuthService';
 import { supabase } from './src/services/supabase/client';
 import { logConfiguration } from './src/constants/config';
@@ -23,10 +23,14 @@ const queryClient = new QueryClient({
 
 export default function App() {
   const { checkAuthState, isAuthenticated, isLoading, logout, setLoading } = useAuthStore();
+  const { theme, loadThemeFromStorage } = useThemeStore();
 
   useEffect(() => {
     // アプリ起動時に設定情報を出力
     logConfiguration();
+    
+    // テーマ設定を読み込み
+    loadThemeFromStorage();
     
     // アプリ起動時の認証状態チェック
     checkAuthState();
@@ -72,7 +76,7 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <PaperProvider theme={customTheme}>
+      <PaperProvider theme={theme}>
         <NavigationContainer>
           <RootNavigator />
           <StatusBar style="auto" />

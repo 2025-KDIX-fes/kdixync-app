@@ -2,6 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Platform, View, Text } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import { useThemeStore } from '../store/themeStore';
 import { HomeScreen } from '../screens/HomeScreen';
 import { SearchScreen } from '../screens/SearchScreen';
 import { StatusScreen } from '../screens/StatusScreen';
@@ -10,7 +11,7 @@ import { BottomTabParamList } from '../types/navigation';
 
 const Tab = createBottomTabNavigator<BottomTabParamList>();
 
-const TabIcon: React.FC<{ name: string; focused: boolean }> = ({ name, focused }) => {
+const TabIcon: React.FC<{ name: string; focused: boolean; theme: any }> = ({ name, focused, theme }) => {
   const getIcon = (iconName: string) => {
     switch (iconName) {
       case 'Home':
@@ -64,7 +65,7 @@ const TabIcon: React.FC<{ name: string; focused: boolean }> = ({ name, focused }
       <Icon 
         name={iconName}
         size={30}
-        color={focused ? '#000' : '#999'}
+        color={focused ? theme.colors.primary : theme.colors.onSurfaceVariant}
         style={{
           marginTop: 5,
           marginBottom: 1,
@@ -73,7 +74,7 @@ const TabIcon: React.FC<{ name: string; focused: boolean }> = ({ name, focused }
       />
       <Text style={{
         fontSize: 10,
-        color: focused ? '#000' : '#999',
+        color: focused ? theme.colors.primary : theme.colors.onSurfaceVariant,
         fontWeight: focused ? '600' : '400',
         opacity: focused ? 1 : 0.7
       }}>
@@ -84,16 +85,18 @@ const TabIcon: React.FC<{ name: string; focused: boolean }> = ({ name, focused }
 };
 
 export const BottomTabNavigator: React.FC = () => {
+  const { theme } = useThemeStore();
+  
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
-        tabBarIcon: ({ focused }) => <TabIcon name={route.name} focused={focused} />,
+        tabBarIcon: ({ focused }) => <TabIcon name={route.name} focused={focused} theme={theme} />,
         tabBarStyle: {
-          backgroundColor: '#ffffff',
+          backgroundColor: theme.colors.surface,
           borderTopWidth: 0,
           paddingBottom: Platform.OS === 'ios' ? 34 : 20,
           height: Platform.OS === 'ios' ? 88 : 60,
-          shadowColor: '#000',
+          shadowColor: theme.colors.shadow,
           shadowOffset: {
             width: 0,
             height: -4,
@@ -102,8 +105,8 @@ export const BottomTabNavigator: React.FC = () => {
           shadowRadius: 8,
           elevation: 12,
         },
-        tabBarActiveTintColor: '#000',
-        tabBarInactiveTintColor: '#999',
+        tabBarActiveTintColor: theme.colors.primary,
+        tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
         tabBarShowLabel: false,
         headerShown: false,
         // タブ切り替え時のアニメーション最適化

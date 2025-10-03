@@ -6,14 +6,17 @@ import {
   Animated,
 } from 'react-native';
 import { Card, Title, Paragraph, List, Switch, Divider, Button, useTheme, ActivityIndicator } from 'react-native-paper';
+import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
+import { useThemeStore } from '../store/themeStore';
 import { APP_CONFIG } from '../constants';
 import { ApiClient } from '../services/api/ApiClient';
 import { getConfig } from '../constants/config';
 
 export const SettingsScreen: React.FC = () => {
   const { user, logout } = useAuthStore();
+  const { isDark, toggleTheme, headerBackgroundColor } = useThemeStore();
   const theme = useTheme();
   
   // アニメーション用の値
@@ -22,8 +25,6 @@ export const SettingsScreen: React.FC = () => {
   const scaleAnim = useRef(new Animated.Value(0.9)).current;
 
   // 設定状態
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [darkModeEnabled, setDarkModeEnabled] = useState(false);
   const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
   
   // API接続状況
@@ -111,21 +112,24 @@ export const SettingsScreen: React.FC = () => {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* ステータスバー */}
+      <StatusBar style={isDark ? 'dark' : 'light'} />
+      
       {/* ヘッダー */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: headerBackgroundColor }]}>
         <View style={styles.headerContent}>
           <Animated.View style={{ 
             opacity: fadeAnim,
             transform: [{ translateX: slideAnim }]
           }}>
-            <Title style={styles.headerTitle}>設定</Title>
-            <Paragraph style={styles.headerSubtitle}>
+            <Title style={[styles.headerTitle, { color: '#ffffff' }]}>設定</Title>
+            <Paragraph style={[styles.headerSubtitle, { color: '#cccccc' }]}>
               アプリの設定とアカウント管理
             </Paragraph>
           </Animated.View>
         </View>
-        <View style={styles.headerDecoration} />
+        <View style={[styles.headerDecoration, { backgroundColor: theme.colors.background }]} />
       </View>
 
       {/* スクロール可能なコンテンツ */}
@@ -147,10 +151,10 @@ export const SettingsScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Card style={styles.accountCard}>
+            <Card style={[styles.accountCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
               <Card.Content style={styles.accountContent}>
                 <View style={styles.accountInfo}>
-                  <Title style={styles.accountName}>{user?.display_name || 'スタッフ'}</Title>
+                  <Title style={[styles.accountName, { color: theme.colors.onSurface }]}>{user?.display_name || 'スタッフ'}</Title>
                   <Paragraph style={styles.accountRole}>{user?.role || 'スタッフ'}</Paragraph>
                   <Paragraph style={styles.accountId}>ID: {user?.staff_id || 'N/A'}</Paragraph>
                 </View>
@@ -165,36 +169,23 @@ export const SettingsScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Title style={styles.sectionTitle}>アプリ設定</Title>
+            <Title style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>アプリ設定</Title>
           </Animated.View>
           <Animated.View style={{ 
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Card style={styles.settingsCard}>
+            <Card style={[styles.settingsCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
               <Card.Content style={styles.settingsContent}>
-                <List.Item
-                  title="プッシュ通知"
-                  description="イベントの更新やアラートを受け取る"
-                  left={(props) => <List.Icon {...props} icon="bell" />}
-                  right={() => (
-                    <Switch
-                      value={notificationsEnabled}
-                      onValueChange={setNotificationsEnabled}
-                      color="#000"
-                    />
-                  )}
-                />
-                <Divider />
                 <List.Item
                   title="ダークモード"
                   description="アプリの外観をダークテーマに変更"
                   left={(props) => <List.Icon {...props} icon="theme-light-dark" />}
                   right={() => (
                     <Switch
-                      value={darkModeEnabled}
-                      onValueChange={setDarkModeEnabled}
-                      color="#000"
+                      value={isDark}
+                      onValueChange={toggleTheme}
+                      color={theme.colors.primary}
                     />
                   )}
                 />
@@ -228,7 +219,7 @@ export const SettingsScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Card style={styles.settingsCard}>
+            <Card style={[styles.settingsCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
               <Card.Content style={styles.settingsContent}>
                 <List.Item
                   title="API接続状況"
@@ -297,7 +288,7 @@ export const SettingsScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Card style={styles.infoCard}>
+            <Card style={[styles.infoCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
               <Card.Content style={styles.infoContent}>
                 <List.Item
                   title="アプリ名"
@@ -313,7 +304,7 @@ export const SettingsScreen: React.FC = () => {
                 <Divider />
                 <List.Item
                   title="開発者"
-                  description="KDIXync開発チーム"
+                  description="けけけ"
                   left={(props) => <List.Icon {...props} icon="account-group" />}
                 />
               </Card.Content>
@@ -327,7 +318,10 @@ export const SettingsScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Card style={styles.logoutCard}>
+            <Card style={[
+              styles.logoutCard,
+              { backgroundColor: theme.dark ? '#2b0000' : '#ffebee', borderColor: theme.dark ? '#5a1a1a' : '#ffebee' }
+            ]}>
               <Card.Content style={styles.logoutContent}>
                 <List.Item
                   title="ログアウト"
@@ -351,7 +345,6 @@ export const SettingsScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
   header: {
     backgroundColor: '#000',
@@ -369,7 +362,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 20,
-    backgroundColor: '#fff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
   },
@@ -377,13 +369,11 @@ const styles = StyleSheet.create({
     fontSize: 35,
     fontWeight: '700',
     paddingTop: 5,
-    color: '#fff',
     textAlignVertical: 'center',
     lineHeight: 45,
   },
   headerSubtitle: {
     fontSize: 15,
-    color: '#ccc',
     fontWeight: '400',
   },
   scrollView: {
@@ -399,14 +389,11 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     marginBottom: 20,
-    color: '#000',
   },
   accountCard: {
     elevation: 0,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
     borderRadius: 16,
-    backgroundColor: '#fafafa',
   },
   accountContent: {
     padding: 24,
@@ -432,9 +419,7 @@ const styles = StyleSheet.create({
   settingsCard: {
     elevation: 0,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
     borderRadius: 16,
-    backgroundColor: '#fafafa',
   },
   settingsContent: {
     padding: 0,
@@ -442,9 +427,7 @@ const styles = StyleSheet.create({
   infoCard: {
     elevation: 0,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
     borderRadius: 16,
-    backgroundColor: '#fafafa',
   },
   infoContent: {
     padding: 0,

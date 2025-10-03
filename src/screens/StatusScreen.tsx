@@ -9,13 +9,16 @@ import {
   Alert,
 } from 'react-native';
 import { Card, Title, Paragraph, useTheme, ActivityIndicator } from 'react-native-paper';
+import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect } from '@react-navigation/native';
+import { useThemeStore } from '../store/themeStore';
 import { APP_CONFIG } from '../constants';
 import { ApiClient } from '../services/api/ApiClient';
 import { RealtimeAnalytics, GameSystemsHealth, OccupancyStatus } from '../types/api';
 import { Logger } from '../utils/logger';
 
 export const StatusScreen: React.FC = () => {
+  const { headerBackgroundColor, isDark } = useThemeStore();
   const theme = useTheme();
   
   // アニメーション用の値
@@ -33,6 +36,8 @@ export const StatusScreen: React.FC = () => {
 
   // データ取得関数
   const fetchStatusData = async (isRefresh = false) => {
+    let timeoutId: NodeJS.Timeout | null = null;
+    
     try {
       if (isRefresh) {
         setRefreshing(true);
@@ -40,6 +45,17 @@ export const StatusScreen: React.FC = () => {
         setLoading(true);
       }
       setError(null);
+      
+      // タイムアウト処理（15秒）
+      timeoutId = setTimeout(() => {
+        if (isRefresh) {
+          Logger.warn('STATUS_SCREEN', 'Data fetch timeout, resetting refreshing state');
+          setRefreshing(false);
+        } else {
+          Logger.warn('STATUS_SCREEN', 'Data fetch timeout, resetting loading state');
+          setLoading(false);
+        }
+      }, 15000);
 
       Logger.info('STATUS_SCREEN', 'Fetching status data', { isRefresh });
 
@@ -155,6 +171,9 @@ export const StatusScreen: React.FC = () => {
       Logger.error('STATUS_SCREEN', 'Error fetching status data', err);
       setError('データの取得中にエラーが発生しました');
     } finally {
+      if (timeoutId) {
+        clearTimeout(timeoutId);
+      }
       setLoading(false);
       setRefreshing(false);
     }
@@ -162,6 +181,9 @@ export const StatusScreen: React.FC = () => {
 
   useFocusEffect(
     React.useCallback(() => {
+      // リフレッシュ状態をリセット（ページフォーカス時）
+      setRefreshing(false);
+      
       // アニメーション値をリセット（即座に実行）
       fadeAnim.setValue(0);
       slideAnim.setValue(50);
@@ -194,13 +216,30 @@ export const StatusScreen: React.FC = () => {
       // クリーンアップ
       return () => {
         clearTimeout(animationTimeout);
+        // ページを離れる時もリフレッシュ状態をリセット
+        setRefreshing(false);
       };
     }, [])
   );
 
   // リフレッシュ処理
   const onRefresh = () => {
-    fetchStatusData(true);
+    // 既にリフレッシュ中の場合は何もしない
+    if (refreshing) {
+      return;
+    }
+    
+    // タイムアウト処理を追加（10秒でタイムアウト）
+    const refreshTimeout = setTimeout(() => {
+      if (refreshing) {
+        Logger.warn('STATUS_SCREEN', 'Refresh timeout, resetting refreshing state');
+        setRefreshing(false);
+      }
+    }, 10000);
+    
+    fetchStatusData(true).finally(() => {
+      clearTimeout(refreshTimeout);
+    });
   };
 
   // リアルタイム更新（30秒間隔）
@@ -311,46 +350,49 @@ export const StatusScreen: React.FC = () => {
   // ローディング表示
   if (loading && !realtimeData && !gameHealth && !occupancy) {
     return (
-      <View style={styles.container}>
-        <View style={styles.header}>
+      <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+        <View style={[styles.header, { backgroundColor: headerBackgroundColor }]}>
           <View style={styles.headerContent}>
-            <Title style={styles.headerTitle}>会場状況</Title>
-            <Paragraph style={styles.headerSubtitle}>
+            <Title style={[styles.headerTitle, { color: '#ffffff' }]}>会場状況</Title>
+            <Paragraph style={[styles.headerSubtitle, { color: '#cccccc' }]}>
               リアルタイムでの会場とゲームの状況
             </Paragraph>
           </View>
-          <View style={styles.headerDecoration} />
+          <View style={[styles.headerDecoration, { backgroundColor: theme.colors.background }]} />
         </View>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color="#000" />
-          <Text style={styles.loadingText}>データを読み込み中...</Text>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={[styles.loadingText, { color: theme.colors.onSurfaceVariant }]}>データを読み込み中...</Text>
         </View>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* ステータスバー */}
+      <StatusBar style={isDark ? 'dark' : 'light'} />
+      
       {/* ヘッダー */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: headerBackgroundColor }]}>
         <View style={styles.headerContent}>
           <Animated.View style={{ 
             opacity: fadeAnim,
             transform: [{ translateX: slideAnim }]
           }}>
-            <Title style={styles.headerTitle}>会場状況</Title>
-            <Paragraph style={styles.headerSubtitle}>
+            <Title style={[styles.headerTitle, { color: '#ffffff' }]}>会場状況</Title>
+            <Paragraph style={[styles.headerSubtitle, { color: '#cccccc' }]}>
               リアルタイムでの会場とゲームの状況
             </Paragraph>
           </Animated.View>
         </View>
-        <View style={styles.headerDecoration} />
+        <View style={[styles.headerDecoration, { backgroundColor: theme.colors.background }]} />
       </View>
 
       {/* エラー表示 */}
       {error && (
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>{error}</Text>
+        <View style={[styles.errorContainer, { backgroundColor: theme.colors.errorContainer, borderLeftColor: theme.colors.error }]}>
+          <Text style={[styles.errorText, { color: theme.colors.onErrorContainer }]}>{error}</Text>
         </View>
       )}
 
@@ -364,8 +406,8 @@ export const StatusScreen: React.FC = () => {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            colors={['#000']}
-            tintColor="#000"
+            colors={[theme.colors.primary]}
+            tintColor={theme.colors.primary}
           />
         }
       >
@@ -381,20 +423,20 @@ export const StatusScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Card style={styles.summaryCard}>
+            <Card style={[styles.summaryCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
               <Card.Content style={styles.summaryContent}>
                 <View style={styles.summaryGrid}>
                   <View style={styles.summaryItem}>
-                    <Title style={styles.summaryNumber}>{todaySummary.totalGroups}</Title>
-                    <Paragraph style={styles.summaryLabel}>総グループ数</Paragraph>
+                    <Title style={[styles.summaryNumber, { color: theme.colors.onSurface }]}>{todaySummary.totalGroups}</Title>
+                    <Paragraph style={[styles.summaryLabel, { color: theme.colors.onSurfaceVariant }]}>総グループ数</Paragraph>
                   </View>
                   <View style={styles.summaryItem}>
-                    <Title style={styles.summaryNumber}>{todaySummary.totalPeople}</Title>
-                    <Paragraph style={styles.summaryLabel}>総来場者数</Paragraph>
+                    <Title style={[styles.summaryNumber, { color: theme.colors.onSurface }]}>{todaySummary.totalPeople}</Title>
+                    <Paragraph style={[styles.summaryLabel, { color: theme.colors.onSurfaceVariant }]}>総来場者数</Paragraph>
                   </View>
                   <View style={styles.summaryItem}>
-                    <Title style={styles.summaryNumber}>{todaySummary.averageWaitTime}</Title>
-                    <Paragraph style={styles.summaryLabel}>平均待機時間（分）</Paragraph>
+                    <Title style={[styles.summaryNumber, { color: theme.colors.onSurface }]}>{todaySummary.averageWaitTime}</Title>
+                    <Paragraph style={[styles.summaryLabel, { color: theme.colors.onSurfaceVariant }]}>平均待機時間（分）</Paragraph>
                   </View>
                 </View>
               </Card.Content>
@@ -408,7 +450,7 @@ export const StatusScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Title style={styles.sectionTitle}>ゲーム稼働状況</Title>
+            <Title style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>ゲーム稼働状況</Title>
           </Animated.View>
           {gameStatus.map((game, index) => (
             <Animated.View
@@ -422,20 +464,20 @@ export const StatusScreen: React.FC = () => {
                 }],
               }}
             >
-              <Card style={styles.gameStatusCard}>
+              <Card style={[styles.gameStatusCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
                 <Card.Content style={styles.gameStatusContent}>
                   {/* ゲーム名と説明 */}
                   <View style={styles.gameHeader}>
-                    <Title style={styles.gameName}>{game.name}</Title>
-                    <Paragraph style={styles.gameDescription}>{game.description}</Paragraph>
+                    <Title style={[styles.gameName, { color: theme.colors.onSurface }]}>{game.name}</Title>
+                    <Paragraph style={[styles.gameDescription, { color: theme.colors.onSurfaceVariant }]}>{game.description}</Paragraph>
                   </View>
                   
                   {/* マシン情報 */}
                   <View style={styles.machinesContainer}>
                     {/* マシン1 */}
-                    <View style={styles.machineCard}>
+                    <View style={[styles.machineCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
                       <View style={styles.machineHeader}>
-                        <Paragraph style={styles.machineLabel}>マシン1</Paragraph>
+                        <Paragraph style={[styles.machineLabel, { color: theme.colors.onSurface }]}>マシン1</Paragraph>
                       </View>
                       <View style={styles.machineStatus}>
                         <View style={[
@@ -450,9 +492,9 @@ export const StatusScreen: React.FC = () => {
                     </View>
                     
                     {/* マシン2 */}
-                    <View style={styles.machineCard}>
+                    <View style={[styles.machineCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
                       <View style={styles.machineHeader}>
-                        <Paragraph style={styles.machineLabel}>マシン2</Paragraph>
+                        <Paragraph style={[styles.machineLabel, { color: theme.colors.onSurface }]}>マシン2</Paragraph>
                       </View>
                       <View style={styles.machineStatus}>
                         <View style={[
@@ -469,7 +511,7 @@ export const StatusScreen: React.FC = () => {
                   
                   {/* 最終更新 */}
                   <View style={styles.gameFooter}>
-                    <Text style={styles.lastUpdateLabel}>最終更新: {game.machine1.lastUpdate}</Text>
+                    <Text style={[styles.lastUpdateLabel, { color: theme.colors.onSurfaceVariant }]}>最終更新: {game.machine1.lastUpdate}</Text>
                   </View>
                 </Card.Content>
               </Card>
@@ -485,18 +527,18 @@ export const StatusScreen: React.FC = () => {
               transform: [{ translateY: slideAnim }]
             }}>
               <Title style={styles.sectionTitle}>デバッグ情報</Title>
-              <Card style={styles.debugCard}>
+              <Card style={[styles.debugCard, { backgroundColor: theme.colors.surfaceVariant, borderColor: theme.colors.outline }]}>
                 <Card.Content>
-                  <Text style={styles.debugText}>
+                  <Text style={[styles.debugText, { color: theme.colors.onSurfaceVariant }]}>
                     リアルタイムデータ: {realtimeData ? 'あり' : 'なし'}
                   </Text>
-                  <Text style={styles.debugText}>
+                  <Text style={[styles.debugText, { color: theme.colors.onSurfaceVariant }]}>
                     ゲームヘルス: {gameHealth ? 'あり' : 'なし'}
                   </Text>
-                  <Text style={styles.debugText}>
+                  <Text style={[styles.debugText, { color: theme.colors.onSurfaceVariant }]}>
                     会場状況: {occupancy ? 'あり' : 'なし'}
                   </Text>
-                  <Text style={styles.debugText}>
+                  <Text style={[styles.debugText, { color: theme.colors.onSurfaceVariant }]}>
                     エラー: {error || 'なし'}
                   </Text>
                 </Card.Content>
@@ -515,7 +557,6 @@ export const StatusScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
   header: {
     backgroundColor: '#000',
@@ -533,7 +574,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 20,
-    backgroundColor: '#fff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
   },
@@ -541,13 +581,11 @@ const styles = StyleSheet.create({
     fontSize: 35,
     fontWeight: '700',
     paddingTop: 5,
-    color: '#fff',
     textAlignVertical: 'center',
     lineHeight: 45,
   },
   headerSubtitle: {
     fontSize: 15,
-    color: '#ccc',
     fontWeight: '400',
   },
   scrollView: {
@@ -563,14 +601,11 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     marginBottom: 20,
-    color: '#000',
   },
   summaryCard: {
     elevation: 0,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
     borderRadius: 16,
-    backgroundColor: '#fafafa',
   },
   summaryContent: {
     padding: 24,
@@ -588,21 +623,17 @@ const styles = StyleSheet.create({
   summaryNumber: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#000',
     marginBottom: 4,
   },
   summaryLabel: {
     fontSize: 12,
-    color: '#666',
     textAlign: 'center',
   },
   gameStatusCard: {
     marginBottom: 16,
     elevation: 0,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
     borderRadius: 16,
-    backgroundColor: '#fafafa',
   },
   gameStatusContent: {
     padding: 20,
@@ -614,13 +645,11 @@ const styles = StyleSheet.create({
   gameName: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#000',
     marginBottom: 8,
     textAlign: 'center',
   },
   gameDescription: {
     fontSize: 14,
-    color: '#666',
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -631,10 +660,8 @@ const styles = StyleSheet.create({
   },
   machineCard: {
     flex: 1,
-    backgroundColor: '#fff',
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e8e8e8',
     padding: 18,
     elevation: 2,
     shadowColor: '#000',
@@ -652,7 +679,6 @@ const styles = StyleSheet.create({
   machineLabel: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
   },
   machineStatus: {
     alignItems: 'center',
@@ -685,7 +711,6 @@ const styles = StyleSheet.create({
   },
   lastUpdateLabel: {
     fontSize: 12,
-    color: '#666',
     fontWeight: '400',
   },
   bottomSpacing: {
@@ -700,19 +725,15 @@ const styles = StyleSheet.create({
   loadingText: {
     marginTop: 16,
     fontSize: 16,
-    color: '#666',
     textAlign: 'center',
   },
   errorContainer: {
-    backgroundColor: '#ffebee',
     padding: 16,
     margin: 20,
     borderRadius: 8,
     borderLeftWidth: 4,
-    borderLeftColor: '#f44336',
   },
   errorText: {
-    color: '#c62828',
     fontSize: 14,
     fontWeight: '500',
   },
@@ -720,13 +741,10 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     elevation: 0,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
     borderRadius: 16,
-    backgroundColor: '#f5f5f5',
   },
   debugText: {
     fontSize: 12,
-    color: '#666',
     marginBottom: 4,
     fontFamily: 'monospace',
   },

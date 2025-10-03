@@ -54,6 +54,11 @@ export interface VisitorGroup {
   member_count: number;
   queue_number: number;
   status: 'registered' | 'waiting' | 'called' | 'entered' | 'completed';
+  codehunter_played: boolean;
+  bugsweeper_played: boolean;
+  classroomfinder_played: boolean;
+  datahunting_played: boolean;
+  nazotokirush_played: boolean;
   registered_at: string;
   updated_at: string;
 }
@@ -65,6 +70,18 @@ export interface GroupsListResponse {
     limit: number;
     total: number;
     totalPages: number;
+  };
+}
+
+export interface GroupGameStatusResponse {
+  group_id: string;
+  group_name: string;
+  games_played: {
+    CodeHunter: boolean;
+    BugSweeper: boolean;
+    ClassroomFinder: boolean;
+    DataHunting: boolean;
+    NazotokiRush: boolean;
   };
 }
 

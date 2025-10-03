@@ -12,7 +12,8 @@ import {
   ControlStatus,
   VenueInfo,
   RealtimeAnalytics,
-  GameSystemsHealth
+  GameSystemsHealth,
+  GroupGameStatusResponse
 } from '../../types/api';
 
 export interface ApiRequestOptions {
@@ -359,6 +360,29 @@ export class ApiClient {
       return response;
     } catch (error) {
       this.logError('Failed to search group by NFC', error);
+      throw error;
+    }
+  }
+
+  /**
+   * NFCカードIDからゲームプレイ状況のみを取得（高速版）
+   */
+  static async getGroupGameStatus(nfcCardIdm: string): Promise<ApiResponse<GroupGameStatusResponse>> {
+    this.log('Fetching group game status by NFC card', { nfcCardIdm });
+    
+    try {
+      const response = await this.get<GroupGameStatusResponse>(`/groups/nfc/${encodeURIComponent(nfcCardIdm)}/game-status`);
+      
+      this.log('Game status response received', {
+        success: response.success,
+        hasData: !!response.data,
+        groupId: response.data?.group_id,
+        gamesPlayed: response.data?.games_played
+      });
+      
+      return response;
+    } catch (error) {
+      this.logError('Failed to fetch group game status', error);
       throw error;
     }
   }

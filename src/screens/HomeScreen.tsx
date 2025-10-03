@@ -6,8 +6,10 @@ import {
   Animated,
 } from 'react-native';
 import { Card, Title, Paragraph, useTheme, ProgressBar, ActivityIndicator, Snackbar, Button } from 'react-native-paper';
+import { StatusBar } from 'expo-status-bar';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuthStore } from '../store/authStore';
+import { useThemeStore } from '../store/themeStore';
 import { APP_CONFIG } from '../constants';
 import { ApiClient } from '../services/api/ApiClient';
 import { VenueService } from '../services/venue';
@@ -15,6 +17,7 @@ import { VenueInfo } from '../types/api';
 
 export const HomeScreen: React.FC = () => {
   const { user } = useAuthStore();
+  const { headerBackgroundColor, isDark } = useThemeStore();
   const theme = useTheme();
   
   // ステート管理
@@ -198,7 +201,7 @@ export const HomeScreen: React.FC = () => {
   if (isLoading && !venueInfo && !waitingInfo.totalGroups) {
     return (
       <View style={styles.container}>
-        <View style={styles.header}>
+        <View style={[styles.header, { backgroundColor: headerBackgroundColor }]}>
           <View style={styles.headerContent}>
             <Title style={styles.welcomeTitle}>
               ようこそ、{user?.display_name || 'スタッフ'}さん
@@ -207,7 +210,7 @@ export const HomeScreen: React.FC = () => {
               {APP_CONFIG.APP_NAME} - 今日も頑張りましょう！
             </Paragraph>
           </View>
-          <View style={styles.headerDecoration} />
+          <View style={[styles.headerDecoration, { backgroundColor: theme.colors.background }]} />
         </View>
         <View style={styles.loadingContainer}>
           <ActivityIndicator size="large" color={theme.colors.primary} />
@@ -218,9 +221,12 @@ export const HomeScreen: React.FC = () => {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
+      {/* ステータスバー */}
+      <StatusBar style={isDark ? 'dark' : 'light'} />
+      
       {/* ヘッダー */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: headerBackgroundColor }]}>
         <View style={styles.headerContent}>
           <Animated.View style={{ 
             opacity: fadeAnim,
@@ -234,7 +240,7 @@ export const HomeScreen: React.FC = () => {
             </Paragraph>
           </Animated.View>
         </View>
-        <View style={styles.headerDecoration} />
+        <View style={[styles.headerDecoration, { backgroundColor: theme.colors.background }]} />
       </View>
 
       {/* スクロール可能なコンテンツ */}
@@ -242,7 +248,8 @@ export const HomeScreen: React.FC = () => {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        bounces={true}
+        bounces={false}
+        scrollEnabled={false}
       >
         {/* 会場情報 */}
         <View style={styles.section}>
@@ -250,13 +257,13 @@ export const HomeScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Title style={styles.sectionTitle}>会場容量状況</Title>
+            <Title style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>会場容量状況</Title>
           </Animated.View>
           <Animated.View style={{ 
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Card style={styles.capacityCard}>
+            <Card style={[styles.capacityCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
               <Card.Content style={styles.capacityContent}>
                 {isVenueLoading ? (
                   <View style={styles.loadingContainer}>
@@ -279,7 +286,7 @@ export const HomeScreen: React.FC = () => {
                   <>
                     <View style={styles.capacityHeader}>
                       <View style={styles.capacityInfo}>
-                        <Title style={[styles.capacityNumber, { color: venueCapacity.occupancyColor }]}>
+                        <Title style={[styles.capacityNumber, { color: theme.colors.onSurface }]}>
                           {venueCapacity.current}
                         </Title>
                         <Paragraph style={styles.capacityLabel}>現在の来場者数</Paragraph>
@@ -289,7 +296,7 @@ export const HomeScreen: React.FC = () => {
                         <Paragraph style={styles.capacityLabel}>最大収容人数</Paragraph>
                       </View>
                       <View style={styles.capacityInfo}>
-                        <Title style={[styles.capacityPercentage, { color: venueCapacity.occupancyColor }]}>
+                        <Title style={[styles.capacityPercentage, { color: theme.colors.onSurface }]}>
                           {venueCapacity.percentage}%
                         </Title>
                         <Paragraph style={styles.capacityLabel}>利用率</Paragraph>
@@ -316,24 +323,13 @@ export const HomeScreen: React.FC = () => {
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <View style={styles.sectionHeader}>
-              <Title style={styles.sectionTitle}>ウェイティング情報</Title>
-              <View style={[styles.apiStatusIndicator, {
-                backgroundColor: apiStatus === 'healthy' ? '#4CAF50' : 
-                                apiStatus === 'unhealthy' ? '#F44336' : '#FFC107'
-              }]}>
-                <Paragraph style={styles.apiStatusText}>
-                  {apiStatus === 'healthy' ? 'API接続中' : 
-                   apiStatus === 'unhealthy' ? 'API切断' : 'API確認中'}
-                </Paragraph>
-              </View>
-            </View>
+            <Title style={[styles.sectionTitle, { color: theme.colors.onBackground }]}>ウェイティング情報</Title>
           </Animated.View>
           <Animated.View style={{ 
             opacity: fadeAnim,
             transform: [{ translateY: slideAnim }]
           }}>
-            <Card style={styles.waitingCard}>
+            <Card style={[styles.waitingCard, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outline }]}>
               <Card.Content style={styles.waitingContent}>
                 {isLoading ? (
                   <View style={styles.loadingContainer}>
@@ -355,11 +351,11 @@ export const HomeScreen: React.FC = () => {
                 ) : (
                   <View style={styles.waitingHeader}>
                     <View style={styles.waitingInfo}>
-                      <Title style={styles.waitingNumber}>{waitingInfo.totalGroups}</Title>
+                      <Title style={[styles.waitingNumber, { color: theme.colors.onSurface }]}>{waitingInfo.totalGroups}</Title>
                       <Paragraph style={styles.waitingLabel}>待機グループ数</Paragraph>
                     </View>
                     <View style={styles.waitingInfo}>
-                      <Title style={styles.waitingNumber}>{waitingInfo.totalPeople}</Title>
+                      <Title style={[styles.waitingNumber, { color: theme.colors.onSurface }]}>{waitingInfo.totalPeople}</Title>
                       <Paragraph style={styles.waitingLabel}>待機人数</Paragraph>
                     </View>
                     <View style={styles.waitingInfo}>
@@ -377,6 +373,19 @@ export const HomeScreen: React.FC = () => {
         <View style={styles.bottomSpacing} />
       </ScrollView>
       
+      {/* APIステータス表示（画面右下固定） */}
+      <View style={styles.apiStatusFixedContainer}>
+        <View style={[styles.apiStatusIndicator, {
+          backgroundColor: apiStatus === 'healthy' ? '#4CAF50' : 
+                          apiStatus === 'unhealthy' ? '#F44336' : '#FFC107'
+        }]}>
+          <Paragraph style={styles.apiStatusText}>
+            {apiStatus === 'healthy' ? 'API接続中' : 
+             apiStatus === 'unhealthy' ? 'API切断' : 'API確認中'}
+          </Paragraph>
+        </View>
+      </View>
+
       {/* エラー表示用Snackbar */}
       <Snackbar
         visible={showErrorSnackbar}
@@ -396,7 +405,6 @@ export const HomeScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#ffffff',
   },
   header: {
     backgroundColor: '#000',
@@ -414,7 +422,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 20,
-    backgroundColor: '#fff',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
   },
@@ -444,7 +451,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     marginBottom: 20,
-    color: '#000',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -452,22 +458,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 20,
   },
+  apiStatusContainer: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginBottom: 10,
+  },
+  apiStatusFixedContainer: {
+    position: 'absolute',
+    bottom: 20,
+    right: 20,
+    zIndex: 1000,
+  },
   apiStatusIndicator: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
   },
   apiStatusText: {
     color: '#fff',
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '600',
   },
   capacityCard: {
     elevation: 0,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
     borderRadius: 16,
-    backgroundColor: '#fafafa',
   },
   capacityContent: {
     padding: 24,
@@ -483,7 +498,6 @@ const styles = StyleSheet.create({
   capacityNumber: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#000',
     marginBottom: 4,
   },
   capacityLabel: {
@@ -494,7 +508,6 @@ const styles = StyleSheet.create({
   capacityPercentage: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#000',
     marginBottom: 4,
   },
   capacityProgress: {
@@ -511,9 +524,7 @@ const styles = StyleSheet.create({
   waitingCard: {
     elevation: 0,
     borderWidth: 1,
-    borderColor: '#f0f0f0',
     borderRadius: 16,
-    backgroundColor: '#fafafa',
   },
   waitingContent: {
     padding: 24,
@@ -529,7 +540,6 @@ const styles = StyleSheet.create({
   waitingNumber: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#000',
     marginBottom: 4,
   },
   waitingLabel: {
