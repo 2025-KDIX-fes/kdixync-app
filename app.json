@@ -17,6 +17,12 @@
       "supportsTablet": true,
       "infoPlist": {
         "NFCReaderUsageDescription": "NFCカードを読み取ってグループ情報を取得します"
+      },
+      "entitlements": {
+        "com.apple.developer.nfc.readersession.formats": [
+          "NDEF",
+          "TAG"
+        ]
       }
     },
     "android": {
@@ -26,8 +32,10 @@
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
+        "android.permission.NFC",
         "android.permission.NFC"
-      ]
+      ],
+      "package": "com.kdixfes.kdixyncapp"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -35,6 +43,11 @@
     "plugins": [
       "expo-secure-store",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "1d97ec6a-0ae5-4ba6-bd5d-8c70d99b5d51"
+      }
+    }
   }
 }
