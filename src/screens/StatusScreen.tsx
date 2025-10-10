@@ -46,7 +46,7 @@ export const StatusScreen: React.FC = () => {
       }
       setError(null);
       
-      // タイムアウト処理（15秒）
+      // タイムアウト処理（10秒）
       timeoutId = setTimeout(() => {
         if (isRefresh) {
           Logger.warn('STATUS_SCREEN', 'Data fetch timeout, resetting refreshing state');
@@ -55,7 +55,7 @@ export const StatusScreen: React.FC = () => {
           Logger.warn('STATUS_SCREEN', 'Data fetch timeout, resetting loading state');
           setLoading(false);
         }
-      }, 15000);
+      }, 10000);
 
       Logger.info('STATUS_SCREEN', 'Fetching status data', { isRefresh });
 
@@ -347,8 +347,8 @@ export const StatusScreen: React.FC = () => {
     }
   };
 
-  // ローディング表示
-  if (loading && !realtimeData && !gameHealth && !occupancy) {
+  // ローディング表示（初回ロード時のみ）
+  if (loading && !realtimeData) {
     return (
       <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
         <View style={[styles.header, { backgroundColor: headerBackgroundColor }]}>
