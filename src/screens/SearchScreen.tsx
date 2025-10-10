@@ -949,7 +949,6 @@ export const SearchScreen: React.FC = () => {
                   placeholder="グループ名を入力してください"
                   returnKeyType="search"
                   onSubmitEditing={handleSearch}
-                  onEndEditing={handleSearch}
                   blurOnSubmit={true}
                 />
                 
