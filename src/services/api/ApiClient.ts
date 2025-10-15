@@ -75,39 +75,76 @@ export class ApiClient {
       // スタッフアプリはJWT認証のみを使用
       if (accessToken && isAuthenticated) {
         // トークンの有効期限チェック（JWTデコードで確認）
+        let shouldUseToken = true;
         try {
-          const tokenPayload = JSON.parse(atob(accessToken.split('.')[1]));
-          const currentTime = Math.floor(Date.now() / 1000);
-          
-          // トークンが5分以内に期限切れの場合は事前更新
-          if (tokenPayload.exp && (tokenPayload.exp - currentTime) < 300) {
-            this.log('Token expiring soon, attempting refresh');
-            const refreshSuccess = await refreshAuthToken();
-            if (refreshSuccess) {
-              const { accessToken: newToken } = useAuthStore.getState();
-              if (newToken) {
-                requestHeaders['Authorization'] = `Bearer ${newToken}`;
-                this.log('Using refreshed JWT authentication', { 
-                  tokenLength: newToken.length,
-                  isAuthenticated 
-                });
+          const tokenParts = accessToken.split('.');
+          if (tokenParts.length !== 3) {
+            this.logError('Invalid JWT token format - not using token');
+            shouldUseToken = false;
+          } else {
+            const tokenPayload = JSON.parse(atob(tokenParts[1]));
+            const currentTime = Math.floor(Date.now() / 1000);
+            
+            // トークンが既に期限切れの場合
+            if (tokenPayload.exp && tokenPayload.exp < currentTime) {
+              this.log('Token expired, attempting refresh');
+              const refreshSuccess = await refreshAuthToken();
+              if (refreshSuccess) {
+                const { accessToken: newToken } = useAuthStore.getState();
+                if (newToken) {
+                  requestHeaders['Authorization'] = `Bearer ${newToken}`;
+                  this.log('Using refreshed JWT authentication (expired token)', { 
+                    tokenLength: newToken.length 
+                  });
+                } else {
+                  this.logError('Token refresh succeeded but no new token available');
+                  shouldUseToken = false;
+                }
+              } else {
+                this.logError('Token refresh failed - expired token cannot be used');
+                shouldUseToken = false;
+              }
+            }
+            // トークンが5分以内に期限切れの場合は事前更新
+            else if (tokenPayload.exp && (tokenPayload.exp - currentTime) < 300) {
+              this.log('Token expiring soon, attempting refresh');
+              const refreshSuccess = await refreshAuthToken();
+              if (refreshSuccess) {
+                const { accessToken: newToken } = useAuthStore.getState();
+                if (newToken) {
+                  requestHeaders['Authorization'] = `Bearer ${newToken}`;
+                  this.log('Using refreshed JWT authentication', { 
+                    tokenLength: newToken.length,
+                    isAuthenticated 
+                  });
+                } else {
+                  // リフレッシュ成功したが新トークンがない場合は既存トークンを使用
+                  requestHeaders['Authorization'] = `Bearer ${accessToken}`;
+                  this.log('Token refresh succeeded but using existing token');
+                }
+              } else {
+                // リフレッシュ失敗時は既存トークンをそのまま使用
+                this.log('Token refresh failed, using existing token');
+                requestHeaders['Authorization'] = `Bearer ${accessToken}`;
               }
             } else {
-              this.log('Token refresh failed, using existing token');
               requestHeaders['Authorization'] = `Bearer ${accessToken}`;
+              this.log('Using JWT authentication', { 
+                tokenLength: accessToken.length,
+                isAuthenticated,
+                expiresIn: tokenPayload.exp ? (tokenPayload.exp - currentTime) : 'unknown'
+              });
             }
-          } else {
-            requestHeaders['Authorization'] = `Bearer ${accessToken}`;
-            this.log('Using JWT authentication', { 
-              tokenLength: accessToken.length,
-              isAuthenticated,
-              expiresIn: tokenPayload.exp ? (tokenPayload.exp - currentTime) : 'unknown'
-            });
           }
         } catch (tokenParseError) {
-          // トークンのパースに失敗した場合はそのまま使用
-          this.logError('Failed to parse JWT token', tokenParseError);
-          requestHeaders['Authorization'] = `Bearer ${accessToken}`;
+          // トークンのパースに失敗した場合は無効なトークンとして扱う
+          this.logError('Failed to parse JWT token - invalid token format', tokenParseError);
+          shouldUseToken = false;
+        }
+        
+        // トークンが無効な場合は認証なしでリクエスト
+        if (!shouldUseToken) {
+          this.log('Proceeding without authentication due to invalid token');
         }
       } else {
         this.log('No authentication - accessing public endpoints', {
@@ -154,14 +191,29 @@ export class ApiClient {
             this.logError('Failed to parse error response', parseError);
           }
 
-          // 認証エラーの場合（強制ログアウトは行わない）
+          // 認証エラーの場合
           if (response.status === 401) {
             this.logError('Authentication error - invalid or missing credentials');
+            
+            // トークンリフレッシュを試行
+            const { isAuthenticated } = useAuthStore.getState();
+            if (isAuthenticated) {
+              this.log('Attempting to refresh token after 401 error');
+              const refreshSuccess = await refreshAuthToken();
+              
+              if (!refreshSuccess) {
+                // リフレッシュ失敗時はログアウト
+                this.logError('Token refresh failed after 401 - forcing logout');
+                const { logout } = useAuthStore.getState();
+                await logout();
+              }
+            }
+            
             return {
               success: false,
               error: {
                 code: 'UNAUTHORIZED',
-                message: '認証情報が無効または不足しています',
+                message: '認証情報が無効です。再度ログインしてください。',
                 timestamp: new Date().toISOString(),
                 requestId: errorData.error?.requestId || errorData.requestId || '',
               },

@@ -21,6 +21,9 @@
       "entitlements": {
         "com.apple.developer.nfc.readersession.formats": [
           "TAG"
+        ],
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)com.kdixfes.kdixync-app"
         ]
       }
     },

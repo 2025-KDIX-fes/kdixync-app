@@ -114,7 +114,7 @@ export class AuthService {
 
       return session;
     } catch (error) {
-      console.error('セッション取得エラー:', error);
+      Logger.authError('GET_SESSION', 'セッション取得エラー', error);
       return null;
     }
   }
@@ -132,22 +132,22 @@ export class AuthService {
 
       return user;
     } catch (error) {
-      console.error('ユーザー取得エラー:', error);
+      Logger.authError('GET_USER', 'ユーザー取得エラー', error);
       return null;
     }
   }
 
   /**
-   * スタッフプロファイルを取得
+   * スタッフプロファイルを取得（外部からも呼び出し可能）
    */
-  private static async getStaffProfile(userId: string): Promise<StaffProfile | null> {
+  static async getStaffProfile(userId: string): Promise<StaffProfile | null> {
     Logger.supabase('GET_PROFILE', 'スタッフプロファイルを取得中', { userId });
     
     try {
       const { data, error } = await supabase
         .from('staff_profiles')
         .select('*')
-        .eq('user_id', userId)  // id → user_id に変更
+        .eq('user_id', userId)
         .eq('active', true)
         .single();
 
@@ -156,13 +156,14 @@ export class AuthService {
         return null;
       }
 
+      const profile = data as unknown as StaffProfile;
       Logger.supabase('GET_PROFILE', 'プロファイル取得成功', { 
-        profileId: data.id,
-        role: data.role,
-        name: data.name 
+        profileId: profile.id,
+        role: profile.role,
+        name: (profile as any).name 
       });
 
-      return data as StaffProfile;
+      return profile;
     } catch (error) {
       Logger.supabaseError('GET_PROFILE', 'プロファイル取得中に予期しないエラーが発生しました', error);
       return null;

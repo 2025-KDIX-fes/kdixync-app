@@ -14,7 +14,6 @@ export const ENV_CONFIG = {
     SUPABASE_URL: 'https://xhbqfhpxtsrpcikukkyd.supabase.co',
     SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhoYnFmaHB4dHNycGNpa3Vra3lkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTUwNzQ4NDUsImV4cCI6MjA3MDY1MDg0NX0.q3-ZFbCYORuIqFJTmilH5-85BXxBUjl4pXgrD1NsudA',
     API_BASE_URL: 'https://dev.kdixync-api.kdixfes.com/api/v1',
-    API_KEY: 'dev-api-key-placeholder',
     API_TIMEOUT: 30000, // 30秒に延長
     MAX_RETRY_ATTEMPTS: 3,
     ENABLE_LOGGING: true,
@@ -29,7 +28,6 @@ export const ENV_CONFIG = {
     SUPABASE_URL: 'https://xjhysusamqpvtfnafpgy.supabase.co',
     SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhqaHlzdXNhbXFwdnRmbmFmcGd5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTc3NjE5NTUsImV4cCI6MjA3MzMzNzk1NX0.L9hQTH8PFmVDyeF2nwPDkxchK81gUZNQHCHzS0eQWXc',
     API_BASE_URL: 'https://prod.kdixync-api.kdixfes.com/api/v1',
-    API_KEY: 'prod-api-key-placeholder',
     API_TIMEOUT: 15000,
     MAX_RETRY_ATTEMPTS: 2,
     ENABLE_LOGGING: false,
@@ -44,7 +42,7 @@ export const ENV_CONFIG = {
 // 現在の環境を取得（デフォルトは開発環境）
 export const getCurrentEnv = (): keyof typeof ENV_CONFIG => {
   // __DEV__はExpoの組み込み変数で、開発モードかどうかを判定
-  return __DEV__ ? 'development' : 'production';
+  return 'development';
 };
 
 // 現在の環境設定を取得
@@ -84,7 +82,6 @@ export const logConfiguration = () => {
   
   console.log('🌐 API設定:');
   console.log(`  API_BASE_URL: ${config.API_BASE_URL}`);
-  console.log(`  API_KEY: ${config.API_KEY.substring(0, 20)}... (マスク済み)`);
   console.log(`  API_TIMEOUT: ${config.API_TIMEOUT}ms`);
   console.log(`  MAX_RETRY_ATTEMPTS: ${config.MAX_RETRY_ATTEMPTS}`);
   console.log('');

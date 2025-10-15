@@ -1,14 +1,6 @@
-// 来場グループの型定義
-export interface VisitorGroup {
-  group_id: string;
-  nfc_card_idm?: string;
-  group_name: string;
-  member_count: number;
-  queue_number: number;
-  status: 'registered' | 'waiting' | 'called' | 'entered' | 'completed';
-  registered_at: string;
-  updated_at: string;
-}
+// 来場グループの型定義は src/types/api/index.ts に統一
+// VisitorGroupはAPI型定義から再エクスポート
+export type { VisitorGroup } from '../api';
 
 // ゲームスコアの型定義
 export interface GameScore {
@@ -31,6 +23,7 @@ export interface GroupAction {
 
 // スタッフプロファイルの型定義
 export interface StaffProfile {
+  id: string;
   user_id: string;  // id → user_id に変更
   staff_id: string;
   display_name: string;
