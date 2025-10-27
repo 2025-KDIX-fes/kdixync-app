@@ -42,7 +42,7 @@ export const ENV_CONFIG = {
 // 現在の環境を取得（デフォルトは開発環境）
 export const getCurrentEnv = (): keyof typeof ENV_CONFIG => {
   // __DEV__はExpoの組み込み変数で、開発モードかどうかを判定
-  return 'development';
+  return 'production';
 };
 
 // 現在の環境設定を取得
